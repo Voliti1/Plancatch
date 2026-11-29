@@ -52,13 +52,13 @@ async function setup(page: Page, initial = {}) {
   );
   await login(page);
   const menu = page.getByRole("navigation", { name: "주 메뉴" });
-  const connections = await workspaceLink(page, "구글 캘린더");
+  const connections = await workspaceLink(page, "캘린더 연결");
   await expect(connections).toHaveAttribute(
     "href",
     "/settings/google-calendar",
   );
   if (page.viewportSize()!.width > 760)
-    await expect(menu.getByRole("link").last()).toHaveText(/구글 캘린더/);
+    await expect(menu.getByRole("link").last()).toHaveText(/캘린더 연결/);
   await connections.click();
   await expect(
     page.getByRole("heading", { name: "계정 연결 관리" }),
@@ -66,7 +66,7 @@ async function setup(page: Page, initial = {}) {
   await expect(
     page.getByRole("region", { name: "구글 계정 연결 설정" }),
   ).toBeVisible();
-  await expect(await workspaceLink(page, "구글 캘린더")).toHaveAttribute(
+  await expect(await workspaceLink(page, "캘린더 연결")).toHaveAttribute(
     "aria-current",
     "page",
   );

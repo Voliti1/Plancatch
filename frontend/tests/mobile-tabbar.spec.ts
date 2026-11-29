@@ -94,11 +94,11 @@ test("모바일 탭바·더보기는 입력 보호, 현재 위치, 다크 모드
   await expect(page).toHaveURL(/\/planning$/);
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await more.click();
-  await extra.getByRole("link", { name: "구글 캘린더", exact: true }).click();
+  await extra.getByRole("link", { name: "캘린더 연결", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/connections#google$/);
   await more.click();
   await expect(
-    extra.getByRole("link", { name: "구글 캘린더", exact: true }),
+    extra.getByRole("link", { name: "캘린더 연결", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
   await page.goto("/analyses/missing");
