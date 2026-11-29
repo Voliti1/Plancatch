@@ -28,7 +28,7 @@ const navGroups = [
     label: "자료 및 연동",
     items: [
       ["/sources", "inbox", "자료함"],
-      ["/settings/google-calendar", "google-calendar", "구글 캘린더"],
+      ["/settings/google-calendar", "google-calendar", "캘린더 연결"],
     ] as const,
   },
 ];
@@ -111,7 +111,7 @@ function MobileMore({
           }
         >
           <WorkspaceIcon name="google-calendar" />
-          구글 캘린더
+          캘린더 연결
         </Link>
         <button type="button" className="text-button" onClick={onLogout}>
           로그아웃 ↗
