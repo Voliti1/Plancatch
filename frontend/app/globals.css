@@ -1001,6 +1001,10 @@ footer {
   font-size: 13px;
   margin: 0;
 }
+.dashboard-reference .dashboard-empty-action {
+  display: block;
+  margin-top: 16px;
+}
 .empty-icon {
   display: inline-grid;
   place-items: center;
