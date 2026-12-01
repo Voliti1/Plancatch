@@ -36,23 +36,19 @@ def candidates(
     # The earliest completion limit wins; an undated task can still have a
     # starting window. Join only this owner's deadline, never another account's.
     limit_at = case(
+        (Task.schedule_type == "fixed", Deadline.due_at),
         (Task.latest_end.is_(None), Deadline.due_at),
         (Deadline.due_at.is_(None), Task.latest_end),
         (Task.latest_end < Deadline.due_at, Task.latest_end),
         else_=Deadline.due_at,
     )
     sort_at = func.coalesce(limit_at, Task.earliest_start)
-    unsafe = exists().where(
-        ScheduledEvent.task_id == Task.id,
-        ScheduledEvent.user_id == current_user.id,
-        ScheduledEvent.status.in_(["approved", "synced"]),
-        or_(
-            ScheduledEvent.start_at <= service.now(),
-            ScheduledEvent.status == "synced",
-            ScheduledEvent.google_event_id.is_not(None),
-            ScheduledEvent.is_user_approved.is_(False),
-        ),
-    )
+    if replace_existing:
+        saved_start = select(func.min(ScheduledEvent.start_at)).where(
+            ScheduledEvent.task_id == Task.id, ScheduledEvent.user_id == current_user.id,
+            ScheduledEvent.status.in_(["approved", "synced"]),
+        ).correlate(Task).scalar_subquery()
+        sort_at = func.coalesce(saved_start, Task.earliest_start, sort_at)
     query = (
         select(Task, sort_at.label("sort_at"), limit_at.label("completion_due_at"))
         .outerjoin(
@@ -61,30 +57,54 @@ def candidates(
         )
         .where(
             Task.user_id == current_user.id,
-            Task.schedule_type == "flexible",
-            Task.recurrence.is_(None),
-            Task.series_id.is_(None),
-            Task.is_completed.is_(False),
-            (active & ~unsafe) if replace_existing else ~active,
+            or_(active, and_(Task.schedule_type == "fixed", Task.earliest_start.is_not(None), Task.latest_end.is_not(None)))
+            if replace_existing else and_(
+                Task.schedule_type == "flexible", Task.recurrence.is_(None),
+                Task.series_id.is_(None), Task.is_completed.is_(False), ~active,
+            ),
         )
     )
     if q.strip():
-        query = query.where(Task.title.icontains(q.strip(), autoescape=True))
+        term = q.strip()
+        query = query.where(
+            or_(
+                Task.title.icontains(term, autoescape=True),
+                Deadline.title.icontains(term, autoescape=True),
+            )
+        )
     if ids is not None:
         query = query.where(Task.id.in_(ids))
     tasks = list(
         db.execute(
-            query.order_by(sort_at.asc().nulls_last(), Task.title.asc(), Task.id)
+            query.order_by(
+                sort_at.asc().nulls_last(),
+                Task.priority.desc(),
+                Task.title.asc(),
+                Task.id,
+            )
             .offset(offset)
             .limit(101)
         )
     )
+    by_task = {}
+    if replace_existing and tasks:
+        events = db.scalars(select(ScheduledEvent).where(
+            ScheduledEvent.user_id == current_user.id,
+            ScheduledEvent.task_id.in_([task.id for task, _, _ in tasks[:100]]),
+            ScheduledEvent.status.in_(["approved", "synced"]),
+        ))
+        for event in events:
+            by_task.setdefault(event.task_id, []).append(event)
     return {
         "entries": [
             {
                 **TaskResponse.model_validate(task).model_dump(),
                 "sort_at": service.stamp(at),
                 "completion_due_at": service.stamp(due),
+                **({
+                    "planning_minutes": service.planning_minutes(task),
+                    "replan_disabled_reason": service.replan_reason(task, by_task.get(task.id, [])),
+                } if replace_existing else {}),
             }
             for task, at, due in tasks[:100]
         ],

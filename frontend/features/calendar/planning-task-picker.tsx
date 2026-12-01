@@ -12,6 +12,8 @@ import { dayLabel } from "./dates";
 export type PlanningTask = Task & {
   sort_at?: string | null;
   completion_due_at?: string | null;
+  planning_minutes?: number | null;
+  replan_disabled_reason?: string | null;
 };
 type Page = {
   entries: PlanningTask[];
@@ -42,14 +44,26 @@ export function loadPlanningTasks(
   return api<Page>("/api/scheduling/tasks?" + params, { signal });
 }
 
+export const taskMinutes = (task: PlanningTask) =>
+  task.planning_minutes ?? task.estimated_minutes;
+export const selectableTask = (task: PlanningTask) =>
+  Boolean(taskMinutes(task)) && !task.replan_disabled_reason;
+
 function TaskTiming({ task }: { task: PlanningTask }) {
   const { formatLocal } = useScheduleTime();
   const due = task.completion_due_at ?? task.latest_end;
   return (
     <small>
-      {task.estimated_minutes ? task.estimated_minutes + "분" : "소요시간 미정"}
+      {taskMinutes(task) ? taskMinutes(task) + "분" : "소요시간 미정"}
       {" · "}
-      {due ? "완료 기한 " + formatLocal(due) : "마감일 없음"}
+      {task.schedule_type === "fixed" && task.earliest_start && task.latest_end
+        ? "현재 시간 " +
+          formatLocal(task.earliest_start) +
+          " → " +
+          formatLocal(task.latest_end)
+        : due
+          ? "완료 기한 " + formatLocal(due)
+          : "마감일 없음"}
     </small>
   );
 }
@@ -190,7 +204,7 @@ export function PlanningTaskPicker({
                             checked={checked}
                             disabled={
                               !checked &&
-                              (selected.length >= 20 || !task.estimated_minutes)
+                              (selected.length >= 20 || !selectableTask(task))
                             }
                             onChange={(event) =>
                               onChange(
@@ -205,11 +219,23 @@ export function PlanningTaskPicker({
                           <span>
                             <strong>{task.title}</strong>
                             <TaskTiming task={task} />
+                            {replaceExisting &&
+                              task.schedule_type === "fixed" &&
+                              task.earliest_start && (
+                                <small>
+                                  직접 지정한 일정 · 나누지 않고 이동
+                                </small>
+                              )}
+                            {task.replan_disabled_reason && (
+                              <small>{task.replan_disabled_reason}</small>
+                            )}
                           </span>
                         </label>
-                        {!task.estimated_minutes && (
+                        {!selectableTask(task) && (
                           <Link href={"/tasks/" + encodeURIComponent(task.id)}>
-                            소요시간 설정
+                            {task.replan_disabled_reason
+                              ? "일정 상세 보기"
+                              : "소요시간 설정"}
                           </Link>
                         )}
                       </li>
@@ -241,9 +267,13 @@ export function PlanningTaskPicker({
             }
           >
             {query ? (
-              "다른 제목으로 검색해 보세요."
+              replaceExisting ? (
+                "저장한 시간이 있는 할 일의 제목을 확인해 주세요."
+              ) : (
+                "다른 제목으로 검색해 보세요."
+              )
             ) : replaceExisting ? (
-              "캘린더에 저장한 시간이 아직 시작되지 않은 할 일을 선택할 수 있어요."
+              "시간이 저장된 할 일이 없어요. 직접 시간을 정한 할 일과 추천으로 저장한 할 일이 이 목록에 표시돼요."
             ) : (
               <span className="planning-picker-empty-action">
                 <span>

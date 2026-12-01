@@ -227,3 +227,119 @@ test("stale replacement never deletes directly and changing mode drops old previ
     page.getByRole("button", { name: "추천 시간 보기", exact: true }),
   ).toBeDisabled();
 });
+
+test("saved direct-time tasks are listed before search and blocked items explain their limits", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await login(page);
+  const fixed = {
+    ...task,
+    id: "fixed-task",
+    title: "직접 정한 회의",
+    schedule_type: "fixed",
+    estimated_minutes: null,
+    planning_minutes: 120,
+    earliest_start: "2026-11-18T00:00:00Z",
+    latest_end: "2026-11-18T02:00:00Z",
+    replan_disabled_reason: null,
+  };
+  const started = {
+    ...fixed,
+    id: "started-task",
+    title: "이미 시작한 회의",
+    replan_disabled_reason: "이미 시작한 일정이에요.",
+  };
+  await page.route("**/test-api/api/scheduling/tasks?*", (r) => {
+    const params = new URL(r.request().url()).searchParams;
+    const q = params.get("q") ?? "";
+    return r.fulfill({
+      json: {
+        entries:
+          params.get("replace_existing") === "true"
+            ? [fixed, started].filter((t) => t.title.includes(q))
+            : [],
+        has_more: false,
+      },
+    });
+  });
+  await page.goto("/planning?mode=replan");
+  const panel = page.getByRole("region", { name: "시간을 정할 할 일 목록" });
+  await expect(
+    panel.getByRole("checkbox", { name: /직접 정한 회의/ }),
+  ).toBeEnabled();
+  await expect(
+    panel.getByRole("checkbox", { name: /이미 시작한 회의/ }),
+  ).toBeDisabled();
+  await expect(panel).toContainText("이미 시작한 일정이에요.");
+  await expect(panel).toContainText("120분");
+  await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+  await panel.screenshot({
+    path: test.info().outputPath("fixed-replanning-picker.png"),
+  });
+  const search = page.getByRole("searchbox", { name: "할 일 제목 검색" });
+  await search.fill("직접 정한");
+  await expect(panel.getByRole("checkbox")).toHaveCount(1);
+  await search.fill("");
+  await expect(panel.getByRole("checkbox")).toHaveCount(2);
+  await panel.getByRole("checkbox", { name: /직접 정한 회의/ }).check();
+  const current = plan();
+  current.blocks = [
+    {
+      ...current.blocks[0],
+      task_id: fixed.id,
+      title: fixed.title,
+      end_at: "2026-11-16T02:00:00Z",
+    },
+  ];
+  current.details.tasks = [
+    {
+      ...current.details.tasks[0],
+      id: fixed.id,
+      title: fixed.title,
+      minutes: 120,
+    },
+  ];
+  current.details.replaced_blocks = [
+    {
+      ...current.details.replaced_blocks[0],
+      task_id: fixed.id,
+      title: fixed.title,
+    },
+  ];
+  let writes = 0;
+  await page.route("**/test-api/api/scheduling/preview", (r) => {
+    expect(r.request().postDataJSON()).toMatchObject({
+      task_ids: [fixed.id],
+      replace_existing: true,
+    });
+    return r.fulfill({ status: 201, json: current });
+  });
+  await page.route(
+    "**/test-api/api/scheduling/plans/replace-plan/approve",
+    (r) => {
+      writes++;
+      expect(r.request().postDataJSON().blocks).toHaveLength(1);
+      current.approved_at = "2026-11-10T03:00:00Z";
+      current.approved_event_ids = ["new-block"];
+      return r.fulfill({ json: current });
+    },
+  );
+  await page.getByText("추천 조건", { exact: true }).click();
+  await page.getByLabel("추천 기간 시작일", { exact: true }).fill("2026-11-16");
+  await page.getByLabel("추천 기간 종료일", { exact: true }).fill("2026-11-16");
+  await page
+    .getByRole("button", { name: "새 시간 추천 보기", exact: true })
+    .click();
+  const result = page.getByRole("region", {
+    name: "추천 시간 미리보기",
+    exact: true,
+  });
+  await expect(result).toContainText(fixed.title);
+  expect(writes).toBe(0);
+  await result
+    .getByRole("button", { name: "선택한 시간으로 변경", exact: true })
+    .click();
+  await expect(result).toContainText("캘린더 저장 완료");
+  expect(writes).toBe(1);
+});

@@ -14,6 +14,7 @@ import { TaskPlacements } from "./task-placements";
 import type { SavedState } from "./plan-history";
 import { addDays, dayLabel, todaySeoul, utcMidnight } from "./dates";
 import {
+  selectableTask,
   loadPlanningTasks,
   PlanningTaskPicker,
   type PlanningTask,
@@ -147,9 +148,7 @@ export function AutoSchedulePage({
     ),
   );
   const selected =
-    selection ??
-    seeds.data?.entries.filter((task) => Boolean(task.estimated_minutes)) ??
-    [];
+    selection ?? seeds.data?.entries.filter(selectableTask) ?? [];
   const availability = useResource(
     useCallback(
       (signal: AbortSignal) =>
@@ -278,7 +277,7 @@ export function AutoSchedulePage({
             </div>
             <p className="small muted">
               {replace
-                ? "아직 시작하지 않은 일정은 시간을 다시 정할 수 있어요. 새 시간을 저장하면 기존 시간이 바뀌어요."
+                ? "직접 시간을 정한 할 일과 추천으로 저장한 할 일을 목록에서 골라주세요. 새 시간을 저장하면 기존 시간이 바뀌며, 고정 일정은 나누지 않고 옮겨요."
                 : "목록에서 시간을 정할 할 일을 골라주세요."}
             </p>
             {selection === null &&
