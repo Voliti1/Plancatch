@@ -234,7 +234,7 @@ class AnalysisResponse(BaseModel):
                 corrected_default |= item.due_at is not None
             defaulted |= item.time_defaulted
         resolved = bool(self.candidates) and all(item.due_at or item.suggested_due_at for item in self.candidates)
-        if is_pdf and resolved:
+        if (is_pdf or self.model.startswith("image:")) and resolved:
             self.warnings = [warning for warning in self.warnings
                              if warning not in {UNRESOLVED_FILE_TIME, UNRESOLVED_FILE_CANDIDATE}]
         self.warnings = resolved_warnings(self.warnings, defaulted, resolved)

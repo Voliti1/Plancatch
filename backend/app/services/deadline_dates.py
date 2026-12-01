@@ -11,7 +11,7 @@ DOCUMENT_HEADING_YEAR = re.compile(
     r"^\s*(20\d{2})(?:\s*년(?:도)?)?(?:\s+|(?=[상하]반기)).{0,160}(?:채용|모집|공고|안내|접수|공모|일정)"
 )
 DATE = re.compile(
-    r"(?<![\d.])(?:(?P<year>\d{4})\s*[.\-/년]\s*)?"
+    r"(?<![\d.])(?:(?P<year>\d{4}|['’‘`]\d{2})\s*[.\-/년]\s*)?"
     r"(?P<month>\d{1,2})\s*[.\-/월]\s*(?P<day>\d{1,2})(?:\s*일|\.)?"
     r"(?:\s*[(（]\s*(?P<weekday>[월화수목금토일])(?:요일)?\s*[)）])?"
     r"(?:(?:[\sT]+|(?=오전|오후|AM|PM)|(?<=[)）일.]))(?:(?P<ampm>오전|오후|AM|PM)\s*)?"
@@ -20,7 +20,7 @@ DATE = re.compile(
     r"|(?=AM|PM))(?P<offset>Z|[+-]\d{2}:\d{2})?(?:\s*(?P<suffix>AM|PM))?)?"
     r"(?![\d:：])", re.IGNORECASE
 )
-PDF_DATE = re.compile(DATE.pattern.replace(r"(?P<year>\d{4})", r"(?P<year>\d{4}|['’‘]\d{2})"), DATE.flags)
+PDF_DATE = DATE
 RANGE = re.compile(r"[~～〜∼–—]")
 INCOMPLETE_CLOCK = re.compile(r"^[ T]*(?:오전|오후|\d{1,2}\s*[:시])")
 CLOCK_SIGNAL = re.compile(r"오전|오후|정오|자정|\b(?:AM|PM)\b|\d{1,2}\s*[:：시hH]", re.IGNORECASE)
@@ -102,11 +102,12 @@ def closing_choice(evidence: str, context: str | None = None, *, document_year: 
         preceding = list(date_pattern.finditer(parts[0]))
         if len(preceding) == 1:
             opening = preceding[0]
-            year = opening["year"] or document_year
+            raw_year = opening["year"] or document_year
+            year = raw_year if (not raw_year or raw_year.isdigit()) else str(2000 + int(raw_year[1:]))
             # A year from the heading must also fit the written opening weekday.
             if year and (int(match["month"]), int(match["day"])) >= (int(opening["month"]), int(opening["day"])):
                 opening_text = opening.group() if opening["year"] else f"{year}년 {opening.group()}"
-                if ((opening["year"] and date_pattern is DATE)
+                if ((opening["year"] and opening["year"].isdigit() and date_pattern is DATE)
                         or date_choice(opening_text, opening.group(), date_pattern=date_pattern)["due_at"]):
                     normalized = closing[:match.start()] + f"{year}년 " + closing[match.start():]
     choice = date_choice(normalized, evidence, date_pattern=date_pattern)
