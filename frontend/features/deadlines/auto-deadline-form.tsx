@@ -147,7 +147,7 @@ function RegistrationSession({ userId }: { userId: string }) {
       if (result.kind === "review") {
         setReviewId(result.id);
         setProgress(
-          "페이지에서 찾은 날짜를 확인해 주세요. 검토 화면에서 선택·승인해야 마감일이 등록돼요.",
+          "페이지에서 찾은 날짜를 확인해 주세요. 검토 화면에서 선택·승인해야 일정이 등록돼요.",
         );
       } else {
         try {
@@ -177,7 +177,7 @@ function RegistrationSession({ userId }: { userId: string }) {
       <PageHeading
         eyebrow="AUTOMATIC DEADLINE"
         title="자동 일정 등록"
-        description="제목과 로그인 없이 볼 수 있는 링크를 입력하면 자료 내용을 읽고 마감일을 추출해 등록해요."
+        description="제목과 로그인 없이 볼 수 있는 링크를 입력하면 자료 내용을 읽고 일정을 찾아 등록해요."
       />
       <form className="card form-card" onSubmit={submit}>
         <fieldset disabled={busy}>
@@ -240,7 +240,7 @@ function RegistrationSession({ userId }: { userId: string }) {
             <p className="muted small">
               날짜가 하나여도 검토 후 승인해야 등록돼요. 여러 날짜는 선택지로
               제공하고, 채용 시 마감이나 날짜 누락은 직접 일시를 입력해야 해요.
-              구글 계정이 연결되어 있으면 등록한 마감일이 구글 캘린더에도 자동
+              구글 계정이 연결되어 있으면 등록한 일정이 구글 캘린더에도 자동
               반영돼요.
             </p>
           </details>
@@ -270,7 +270,7 @@ function RegistrationSession({ userId }: { userId: string }) {
               className="button"
               href={`/analyses/${encodeURIComponent(reviewId)}`}
             >
-              마감일 검토하기 →
+              일정 검토하기 →
             </Link>
           ) : (
             <button type="submit" disabled={!consent}>

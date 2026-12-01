@@ -83,7 +83,7 @@ test("PDF source shows its saved filename and analysis metadata with even button
   await expect(page.getByRole("region", { name: "추출된 내용" })).toContainText(
     "케이워터기술",
   );
-  const link = page.getByRole("link", { name: "PDF 마감일 검토 →" });
+  const link = page.getByRole("link", { name: "PDF 일정 검토 →" });
   const spacing = await link.evaluate((button) => {
     const rect = button.getBoundingClientRect();
     const top = document

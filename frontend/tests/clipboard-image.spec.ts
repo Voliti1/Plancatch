@@ -108,11 +108,11 @@ test("붙여넣은 캡처는 저장 전 전송하지 않고 저장 후 AI 동의
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page).toHaveURL(/\/sources\/clipboard-source\/review$/);
   await expect(
-    page.getByRole("button", { name: "동의하고 찾은 날짜 확인 시작" }),
+    page.getByRole("button", { name: "동의하고 일정 검토 시작" }),
   ).toBeDisabled();
   expect(uploads).toBe(1);
   expect(state.starts).toBe(0);
@@ -232,7 +232,7 @@ test("저장 중에는 다른 캡처를 가로채지 않고 실패 후에는 다
   });
   await paste(page, [{ name: "저장할 이미지.png", type: "image/png" }]);
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   try {
     await expect(
@@ -248,7 +248,7 @@ test("저장 중에는 다른 캡처를 가로채지 않고 실패 후에는 다
     release();
   }
   await expect(
-    page.getByRole("button", { name: "저장하고 마감일 확인하기", exact: true }),
+    page.getByRole("button", { name: "저장하고 일정 확인하기", exact: true }),
   ).toBeEnabled();
   expect(
     await paste(page, [{ name: "다시 시도.png", type: "image/png" }]),

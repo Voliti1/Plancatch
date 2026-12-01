@@ -145,7 +145,7 @@ async function openAutomaticRegistration(page: Page, fromSidebar = false) {
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("link", {
-      name: "링크에서 바로 마감일 찾기 화면 열기 →",
+      name: "링크에서 바로 일정 찾기 화면 열기 →",
       exact: true,
     })
     .click();
@@ -219,7 +219,7 @@ test("reopening new registration resets preserved route fields and review state"
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "일정 등록", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toBeVisible();
   const firstUrl = page.url();
   await page.getByRole("link", { name: "← 대시보드" }).click();
@@ -229,7 +229,7 @@ test("reopening new registration resets preserved route fields and review state"
   await expect(await sourceInput(page, "url")).toHaveValue("");
   await expect(page.getByRole("checkbox")).not.toBeChecked();
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toHaveCount(0);
   await page
     .getByLabel("일정 제목", { exact: true })
@@ -374,7 +374,7 @@ for (const changed of ["title", "url"] as const) {
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "일정 등록", exact: true }).click();
     await expect(
-      page.getByRole("link", { name: "마감일 검토하기 →" }),
+      page.getByRole("link", { name: "일정 검토하기 →" }),
     ).toBeVisible();
     expect(counts).toEqual({ create: 1, extract: 1, analyze: 1, register: 0 });
   });
@@ -388,11 +388,11 @@ test("editing after a review result clears the old result and requires fresh con
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "일정 등록", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toBeVisible();
   await (await sourceInput(page, "url")).fill("https://example.com/revised");
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toHaveCount(0);
   await expect(page.getByRole("checkbox")).not.toBeChecked();
   await expect(
@@ -550,7 +550,7 @@ test("new input creates its own source rather than resuming a saved source", asy
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "일정 등록", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toBeVisible();
   expect(counts).toEqual({ create: 1, extract: 1, analyze: 1, register: 0 });
   await page.getByRole("link", { name: "대시보드", exact: true }).click();
@@ -574,19 +574,19 @@ test("URL pipeline always stops for explicit review even with one complete date"
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "일정 등록", exact: true }).dblclick();
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toBeVisible();
   expect(counts.register).toBe(0);
-  await page.getByRole("link", { name: "마감일 검토하기 →" }).click();
+  await page.getByRole("link", { name: "일정 검토하기 →" }).click();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 사용자 지정 일정");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("2026-10-15T18:00");
   await page.reload();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 사용자 지정 일정");
   expect(counts).toEqual({ create: 1, extract: 1, analyze: 1, register: 0 });
 });
@@ -599,9 +599,9 @@ test("ambiguous result links to review without registering a deadline", async ({
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "일정 등록", exact: true }).click();
   await expect(page.getByText(/검토 화면에서 선택·승인해야/)).toBeVisible();
-  await page.getByRole("link", { name: "마감일 검토하기 →" }).click();
+  await page.getByRole("link", { name: "일정 검토하기 →" }).click();
   await expect(
-    page.getByRole("heading", { name: "마감일 검토", exact: true }),
+    page.getByRole("heading", { name: "일정 검토", exact: true }),
   ).toBeVisible();
   expect(counts.register).toBe(0);
 });
@@ -646,7 +646,7 @@ test("lost success response and refresh resume do not duplicate source, AI or de
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "이어서 등록", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "마감일 검토하기 →" }),
+    page.getByRole("link", { name: "일정 검토하기 →" }),
   ).toBeVisible();
   expect(counts).toEqual({ create: 1, extract: 1, analyze: 1, register: 0 });
 });
@@ -665,7 +665,7 @@ test("source library uses the shared sidebar registration entry for URL and text
     page.getByRole("heading", { name: "새 일정 등록", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "저장하고 마감일 확인하기", exact: true }),
+    page.getByRole("button", { name: "저장하고 일정 확인하기", exact: true }),
   ).toBeVisible();
   await expect(await sourceInput(page, "text")).toBeVisible();
 });

@@ -15,7 +15,7 @@ test("consent, analysis polling, full candidate save and selected approval persi
   expect(state.starts).toBe(0);
   await page
     .getByRole("checkbox", {
-      name: "마감일을 찾기 위해 이 글 내용 전체를 AI(구글 Gemini)에 보내 분석하는 데 동의해요.",
+      name: "일정을 찾기 위해 이 글 내용 전체를 AI(구글 Gemini)에 보내 분석하는 데 동의해요.",
       exact: true,
     })
     .check();
@@ -36,7 +36,7 @@ test("consent, analysis polling, full candidate save and selected approval persi
     page.getByRole("region", { name: "분석 주의사항" }),
   ).toContainText("발표 날짜");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 보고서 수정");
   await page
     .getByRole("checkbox", { name: "등록할 일정에 포함 1", exact: true })
@@ -45,7 +45,7 @@ test("consent, analysis polling, full candidate save and selected approval persi
     .getByRole("checkbox", { name: "등록할 일정에 포함 2", exact: true })
     .check();
   await page
-    .getByLabel("찾은 마감일 2 마감일 (한국 시간)", { exact: true })
+    .getByLabel("찾은 일정 2 마감일 (한국 시간)", { exact: true })
     .fill("2026-10-03T18:00");
   await expect(
     page.getByRole("button", { name: "선택한 1개 일정 등록", exact: true }),
@@ -81,7 +81,7 @@ test("consent, analysis polling, full candidate save and selected approval persi
     .click();
   expect((await approval).postDataJSON()).toEqual({ revision: 2 });
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.deadlines[0].title).toBe("[테스트] 발표");
@@ -107,7 +107,7 @@ test("save failure and revision conflict preserve input until explicit reload", 
   await login(page);
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 유지할 입력");
   await page.route("**/test-api/api/ai-analyses/analysis-1", (route) =>
     route.request().method() === "PATCH"
@@ -121,7 +121,7 @@ test("save failure and revision conflict preserve input until explicit reload", 
     page.getByRole("alert").filter({ hasText: "테스트 저장 실패" }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 유지할 입력");
   await page.unroute("**/test-api/api/ai-analyses/analysis-1");
   state.analyses[0].revision = 2;
@@ -133,14 +133,14 @@ test("save failure and revision conflict preserve input until explicit reload", 
     page.getByRole("alert").filter({ hasText: "버전이 바뀌었어요" }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 유지할 입력");
   await page
     .getByRole("button", { name: "최신 결과 불러오기", exact: true })
     .click();
   await page.getByRole("button", { name: "계속 수정", exact: true }).click();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 유지할 입력");
   await page
     .getByRole("button", { name: "최신 결과 불러오기", exact: true })
@@ -149,7 +149,7 @@ test("save failure and revision conflict preserve input until explicit reload", 
     .getByRole("button", { name: "입력을 버리고 불러오기", exact: true })
     .click();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 서버 최신 제목");
   await expect(page.getByText("최신 결과를 불러왔어요.")).toBeVisible();
 });
@@ -170,7 +170,7 @@ test("changed source blocks approval and leaves result visible", async ({
       .filter({ hasText: "자료 내용이 변경되어 승인할 수 없어요" }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue(readyAnalysis.candidates[0].title);
   expect(state.deadlines).toHaveLength(0);
 });
@@ -184,7 +184,7 @@ test("empty result and ambiguous date can be rejected without creating deadlines
   await page.goto("/analyses/analysis-1");
   await expect(
     page.getByText(
-      "찾은 마감일이 없어요. 자료 내용과 주의사항을 확인해 주세요.",
+      "찾은 일정이 없어요. 자료 내용과 주의사항을 확인해 주세요.",
     ),
   ).toBeVisible();
   await expect(
@@ -203,7 +203,7 @@ test("empty result and ambiguous date can be rejected without creating deadlines
   expect((await reject).postDataJSON()).toEqual({ revision: 1 });
   await expect(
     page.getByText(
-      "분석 결과를 전체 거부했어요. 이 분석으로 생성된 마감일은 없어요.",
+      "분석 결과를 전체 거부했어요. 이 분석으로 생성된 일정은 없어요.",
     ),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(0);
@@ -395,7 +395,7 @@ test("history pagination and approved results stay read-only", async ({
     page.getByRole("button", { name: /승인|전체 거부|검토 내용 저장/ }),
   ).toHaveCount(0);
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "생성된 마감일 1 보기 →", exact: true }),
@@ -414,7 +414,7 @@ test("missing dates, blank titles and 422 validation keep review input", async (
   await expect(
     page.getByRole("button", { name: "선택한 2개 일정 등록", exact: true }),
   ).toBeDisabled();
-  await page.getByLabel("찾은 마감일 1 제목", { exact: true }).fill("   ");
+  await page.getByLabel("찾은 일정 1 제목", { exact: true }).fill("   ");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
     .click();
@@ -423,7 +423,7 @@ test("missing dates, blank titles and 422 validation keep review input", async (
   ).toBeVisible();
   expect(state.analyses[0].revision).toBe(1);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 검증할 제목");
   await page.route("**/test-api/api/ai-analyses/analysis-1", (route) =>
     route.request().method() === "PATCH"
@@ -440,7 +440,7 @@ test("missing dates, blank titles and 422 validation keep review input", async (
     page.getByRole("alert").filter({ hasText: "입력값을 확인해 주세요" }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("[테스트] 검증할 제목");
   await expect(
     page.getByRole("checkbox", { name: "등록할 일정에 포함 2", exact: true }),

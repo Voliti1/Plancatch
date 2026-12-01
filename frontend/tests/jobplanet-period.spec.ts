@@ -66,7 +66,7 @@ test("JobPlanet date-only HTML requires a user time before saving and approving"
   ).toBeVisible();
   await expect(page.locator(".candidate-evidence")).toContainText(raw);
   await expect(page.locator(".candidate-evidence")).not.toContainText("신뢰도");
-  const dateInput = page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", {
+  const dateInput = page.getByLabel("찾은 일정 1 마감일 (한국 시간)", {
     exact: true,
   });
   await expect(dateInput).toHaveValue("");
@@ -106,13 +106,13 @@ test("JobPlanet date-only HTML requires a user time before saving and approving"
   });
   await approve.click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.deadlines[0].due_at).toBe("2026-11-25T09:00:00.000Z");
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.starts).toBe(0);
@@ -138,7 +138,7 @@ test("JobPlanet conflicting date remains empty and cannot be approved", async ({
     page.getByRole("region", { name: "잡플래닛 접수기간" }),
   ).toContainText("충돌");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),
@@ -163,7 +163,7 @@ test("a blocked JobPlanet source shows access guidance and starts no analysis", 
     page.getByText("사이트에서 접근을 차단했어요.", { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "마감일 찾기", exact: true }),
+    page.getByRole("button", { name: "일정 찾기", exact: true }),
   ).toBeDisabled();
   expect(state.starts).toBe(0);
   expect(state.analyses).toHaveLength(0);

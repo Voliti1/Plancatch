@@ -125,10 +125,10 @@ test("Catch 24시 stays confirmed, displays its fixed company and preserves the 
     page.getByRole("region", { name: "자료 정보 요약" }),
   ).not.toContainText("추천 기업");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("2026-11-08T23:59");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("CR 지원 마감");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -141,7 +141,7 @@ test("Catch 24시 stays confirmed, displays its fixed company and preserves the 
     .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines[0].due_at).toBe(closing);
   await page.reload();
@@ -171,7 +171,7 @@ test("Catch HTML period ticks, preserves deadline through edits and approval, an
   await expect(page.locator(".candidate-evidence")).toContainText(due);
   await expect(page.locator(".candidate-evidence")).not.toContainText("신뢰도");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("2026-10-29T14:00");
   await page.clock.fastForward(5000);
   await expect(region).toContainText("1일 23시간 59분 55초");
@@ -179,7 +179,7 @@ test("Catch HTML period ticks, preserves deadline through edits and approval, an
   expect(state.reads).toBe(1);
   expect(state.deadlines).toHaveLength(0);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 캐치 지원 일정");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -201,13 +201,13 @@ test("Catch HTML period ticks, preserves deadline through edits and approval, an
   ).toBeTruthy();
   await approve.click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.deadlines[0].due_at).toBe(due);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.starts).toBe(0);
@@ -259,7 +259,7 @@ for (const conflict of [false, true]) {
       page.getByRole("region", { name: "분석 주의사항" }),
     ).toContainText(warning);
     await expect(
-      page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+      page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
     ).toHaveValue("");
     await expect(
       page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),

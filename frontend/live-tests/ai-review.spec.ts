@@ -85,7 +85,7 @@ test("live test account: URL/text extraction, AI review, approval persistence an
         new URL(response.url()).pathname.endsWith("/api/sources"),
     );
     await page
-      .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+      .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
       .click();
     const response = await created;
     expect(response.status()).toBe(201);
@@ -142,17 +142,17 @@ test("live test account: URL/text extraction, AI review, approval persistence an
     expect(analysis.candidates.length).toBeGreaterThan(0);
     for (let index = 0; index < analysis.candidates.length; index++) {
       const checkbox = page.getByRole("checkbox", {
-        name: `찾은 마감일 ${index + 1} 포함`,
+        name: `찾은 일정 ${index + 1} 포함`,
         exact: true,
       });
       if (index === 0) await checkbox.check();
       else await checkbox.uncheck();
     }
     await page
-      .getByLabel("찾은 마감일 1 제목", { exact: true })
+      .getByLabel("찾은 일정 1 제목", { exact: true })
       .fill(`${marker} 수정한 마감일`);
     await page
-      .getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true })
+      .getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true })
       .fill("2026-10-15T18:00");
     await page
       .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -169,7 +169,7 @@ test("live test account: URL/text extraction, AI review, approval persistence an
     const approval = (await (await approved).json()) as Analysis;
     deadlines.push(...approval.approved_deadline_ids);
     await expect(
-      page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+      page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
     ).toBeVisible();
     expect(deadlines).toHaveLength(1);
     const duplicate = await ownRequest(

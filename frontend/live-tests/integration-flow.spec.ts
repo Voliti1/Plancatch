@@ -155,7 +155,7 @@ test("current integrated UI: real signup, consent, text/PDF review, persistence,
         /\/api\/sources(?:\/pdfs)?$/.test(new URL(response.url()).pathname),
     );
     await page
-      .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+      .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
       .click();
     const response = await created;
     expect(response.status()).toBe(201);
@@ -167,7 +167,7 @@ test("current integrated UI: real signup, consent, text/PDF review, persistence,
   }
   async function consent(before: number) {
     const start = page.getByRole("button", {
-      name: "동의하고 찾은 날짜 확인 시작",
+      name: "동의하고 일정 검토 시작",
       exact: true,
     });
     await expect(start).toBeDisabled();
@@ -176,7 +176,7 @@ test("current integrated UI: real signup, consent, text/PDF review, persistence,
     await start.click();
     await expect(page).toHaveURL(/\/analyses\//);
     await expect(
-      page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+      page.getByLabel("찾은 일정 1 제목", { exact: true }),
     ).toBeVisible({
       timeout: 95000,
     });
@@ -200,19 +200,19 @@ test("current integrated UI: real signup, consent, text/PDF review, persistence,
     expect(ready.candidates.length).toBeGreaterThan(0);
     for (let index = 0; index < ready.candidates.length; index++)
       await page
-        .getByLabel(`찾은 마감일 ${index + 1} 포함`, { exact: true })
+        .getByLabel(`찾은 일정 ${index + 1} 포함`, { exact: true })
         .setChecked(index === 0);
     await page
-      .getByLabel("찾은 마감일 1 제목", { exact: true })
+      .getByLabel("찾은 일정 1 제목", { exact: true })
       .fill(`${marker} 승인 마감`);
     await page
-      .getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true })
+      .getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true })
       .fill(`${day}T18:00`);
     await page
       .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
       .click();
     await expect(
-      page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+      page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
     ).toBeVisible();
     const approved = await ownRequest(page, `/api/ai-analyses/${analysisId}`);
     expect(approved.data.approved_deadline_ids).toHaveLength(1);
@@ -228,7 +228,7 @@ test("current integrated UI: real signup, consent, text/PDF review, persistence,
     expect(duplicate.data.approved_deadline_ids).toEqual([deadlineId]);
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+      page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
     ).toBeVisible();
     await page
       .getByRole("link", { name: "생성된 마감일 1 보기 →", exact: true })
@@ -284,7 +284,7 @@ test("current integrated UI: real signup, consent, text/PDF review, persistence,
       .click();
     await expect(
       page.getByText(
-        "분석 결과를 전체 거부했어요. 이 분석으로 생성된 마감일은 없어요.",
+        "분석 결과를 전체 거부했어요. 이 분석으로 생성된 일정은 없어요.",
         { exact: true },
       ),
     ).toBeVisible();

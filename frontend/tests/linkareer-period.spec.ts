@@ -67,7 +67,7 @@ test("Linkareer explains the metadata time and preserves milliseconds through ti
     page.getByRole("region", { name: "분석 주의사항" }),
   ).toContainText("메타데이터의 마감 시각");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("2026-10-31T23:59");
   await expect(page.locator(".candidate-evidence")).toContainText(due);
   await expect(page.locator(".candidate-evidence")).not.toContainText("신뢰도");
@@ -77,7 +77,7 @@ test("Linkareer explains the metadata time and preserves milliseconds through ti
   expect(state.reads).toBe(1);
   expect(state.deadlines).toHaveLength(0);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 링커리어 지원");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -100,13 +100,13 @@ test("Linkareer explains the metadata time and preserves milliseconds through ti
   });
   await approve.click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.deadlines[0].due_at).toBe(due);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.starts).toBe(0);
@@ -156,7 +156,7 @@ test("Linkareer without a metadata clock requires a user time instead of default
   await expect(
     page.getByText("자료 내용 마감 날짜는 2026-10-31이에요.", { exact: false }),
   ).toBeVisible();
-  const dateInput = page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", {
+  const dateInput = page.getByLabel("찾은 일정 1 마감일 (한국 시간)", {
     exact: true,
   });
   await expect(dateInput).toHaveValue("");
@@ -179,7 +179,7 @@ test("Linkareer without a metadata clock requires a user time instead of default
   await expect(approve).toBeEnabled();
   await approve.click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines[0].due_at).toBe("2026-10-31T09:00:00.000Z");
   expect(state.starts).toBe(0);
@@ -213,7 +213,7 @@ test("Linkareer conflicting source dates stay unselected and cannot be approved"
     page.getByRole("region", { name: "링커리어 접수기간" }),
   ).toContainText("충돌");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),

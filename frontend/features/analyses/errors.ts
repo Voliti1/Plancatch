@@ -90,7 +90,7 @@ export function analysisError(error: unknown): string {
     return "자료 또는 분석을 찾을 수 없어요. 삭제되었거나 접근할 수 없어요.";
   if (error.status === 409) {
     if (error.message.includes("Source changed"))
-      return "분석 이후 자료 내용이 변경되어 승인할 수 없어요. 자료에서 내용을 다시 불러온 뒤 마감일을 찾아 주세요.";
+      return "분석 이후 자료 내용이 변경되어 승인할 수 없어요. 자료에서 내용을 다시 불러온 뒤 일정을 찾아 주세요.";
     if (error.message.includes("Review changed"))
       return "다른 검토 내용이 저장되어 버전이 바뀌었어요. 현재 입력을 확인한 뒤 최신 결과를 불러와 주세요.";
     if (error.message.includes("Extract source"))
@@ -102,6 +102,6 @@ export function analysisError(error: unknown): string {
   if (error.status === 503)
     return "지금은 AI 분석을 사용할 수 없어요. 잠시 후 다시 시도하거나 관리자에게 문의해 주세요.";
   if (error.status === 422)
-    return "입력값을 확인해 주세요. 선택한 찾은 마감일에는 제목과 확정된 마감일이 필요해요.";
+    return "입력값을 확인해 주세요. 선택한 일정에는 제목과 확정된 날짜·시간이 필요해요.";
   return errorMessage(error);
 }

@@ -63,7 +63,7 @@ export function SourceExtraction({
         <p role="status">내용을 불러오고 있어요. 상태를 자동으로 확인해요.</p>
       )}
       {source.processing_status === "extracted" && (
-        <p className="success">내용을 불러왔어요. 이제 마감일을 찾아보세요.</p>
+        <p className="success">내용을 불러왔어요. 이제 일정을 찾아보세요.</p>
       )}
       {poll.timedOut && (
         <ErrorNotice

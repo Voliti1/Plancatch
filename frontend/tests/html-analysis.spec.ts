@@ -24,7 +24,7 @@ test("HTML analysis is labelled as direct extraction, not AI confidence; review 
   await login(page);
   await page.goto("/analyses/analysis-1");
   await expect(
-    page.getByRole("heading", { name: "마감일 검토", exact: true }),
+    page.getByRole("heading", { name: "일정 검토", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText(/Gemini를 호출하거나 자료 내용을 외부 AI에 전송하지 않아요/),
@@ -36,13 +36,13 @@ test("HTML analysis is labelled as direct extraction, not AI confidence; review 
     "AI 확신 정도",
   );
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("2026-10-16T23:59");
   await page
     .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".candidate-evidence")).not.toContainText(
     "AI 확신 정도",
@@ -50,7 +50,7 @@ test("HTML analysis is labelled as direct extraction, not AI confidence; review 
   expect(state.deadlines).toHaveLength(1);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "마감일 검토", exact: true }),
+    page.getByRole("heading", { name: "일정 검토", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(
@@ -88,7 +88,7 @@ test("unresolved HTML periods remain editable review results rather than AI erro
     page.getByRole("region", { name: "분석 주의사항" }),
   ).toContainText("날짜·시간");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),

@@ -164,7 +164,7 @@ export function SourceForm({
           <PageHeading
             eyebrow="새 일정"
             title="새 일정 등록"
-            description="자료를 올리면 마감일을 자동으로 찾아 드려요. 확인 후 바로 일정으로 등록할 수 있습니다."
+            description="자료를 올리면 일정을 자동으로 찾아 드려요. 확인 후 바로 일정으로 등록할 수 있습니다."
           />
         </>
       )}
@@ -176,7 +176,7 @@ export function SourceForm({
               <span>1</span>자료 올리기
             </li>
             <li>
-              <span>2</span>마감일 확인
+              <span>2</span>일정 확인
             </li>
             <li>
               <span>3</span>일정 등록
@@ -263,7 +263,7 @@ export function SourceForm({
                   className="text-button"
                   href="/deadlines/auto"
                 >
-                  링크에서 바로 마감일 찾기 화면 열기 →
+                  링크에서 바로 일정 찾기 화면 열기 →
                 </NewRegistrationLink>
               </div>
             </section>
@@ -313,7 +313,7 @@ export function SourceForm({
               취소
             </Link>
             <button type="submit" disabled={busy || !hydrated}>
-              {busy ? "저장 중…" : "저장하고 마감일 확인하기"}
+              {busy ? "저장 중…" : "저장하고 일정 확인하기"}
             </button>
           </div>
         </fieldset>

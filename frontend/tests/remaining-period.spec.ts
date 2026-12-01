@@ -91,7 +91,7 @@ test("edited draft countdown is provisional and updates to saved or missing date
   await page.clock.install({ time: new Date(now) });
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true })
+    .getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true })
     .fill("2026-10-14T23:59");
   await expect(page.locator(".remaining-period")).toContainText("수정 중인");
   await expect(page.locator(".remaining-period")).toContainText(
@@ -107,7 +107,7 @@ test("edited draft countdown is provisional and updates to saved or missing date
     "수정 중인",
   );
   await page
-    .getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true })
+    .getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true })
     .fill("");
   await expect(page.locator(".remaining-period")).toContainText(
     "마감일 미확정",
@@ -238,7 +238,7 @@ test("JobKorea uses the HTML deadline clock and keeps the removed snapshot row h
   expect(state.starts).toBe(0);
   expect(state.deadlines).toHaveLength(0);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 잡코리아 지원");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -251,13 +251,13 @@ test("JobKorea uses the HTML deadline clock and keeps the removed snapshot row h
   expect(state.analyses[0].candidates[0].due_at).toBe(jobDue);
   await approve.click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.deadlines[0].due_at).toBe(jobDue);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(

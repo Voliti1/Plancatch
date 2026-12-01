@@ -65,7 +65,7 @@ export function ReviewSummary({ analysis }: { analysis: Analysis }) {
           <dd>
             {company}
             {companyFromCandidate && (
-              <span className="small muted"> (찾은 마감일 제목에서 확인)</span>
+              <span className="small muted"> (찾은 일정 제목에서 확인)</span>
             )}
           </dd>
         </div>
@@ -82,7 +82,7 @@ export function ReviewSummary({ analysis }: { analysis: Analysis }) {
       )}
       {source.error && (
         <p className="small muted">
-          자료 정보를 불러오지 못했어요. 마감일 검토는 계속할 수 있어요.
+          자료 정보를 불러오지 못했어요. 일정 검토는 계속할 수 있어요.
         </p>
       )}
       {pdf &&
