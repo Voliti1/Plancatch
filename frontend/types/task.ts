@@ -29,11 +29,13 @@ export interface Task extends TaskInput {
   created_at: string;
   updated_at: string;
 }
+export type TaskSort = "recent" | "priority";
 export interface TaskFilters {
   dashboard?: boolean;
   category?: Category | null;
   deadline_id?: string;
   is_completed?: boolean;
   schedule_type?: ScheduleType;
+  sort?: TaskSort;
   offset?: number;
 }

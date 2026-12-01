@@ -46,3 +46,26 @@ def test_date_sort_applies_before_pagination_and_all_pages_are_reachable():
     assert [r['title'] for r in second['entries']] == ['준비 100', '날짜 미정']
     assert not second['has_more']
     assert not ({r['id'] for r in first['entries']} & {r['id'] for r in second['entries']})
+
+
+def test_candidates_order_by_priority_desc_within_same_date_and_search_deadline_title():
+    auth = owner()
+    other = owner()
+    other_due = client.post('/api/deadlines', headers=other, json={
+        'title': '타인 반도체 공고', 'due_at': '2026-11-11T15:00:00+09:00',
+    }).json()
+    task(other, title='타인 준비', deadline_id=other_due['id'], priority=5)
+
+    due = client.post('/api/deadlines', headers=auth, json={
+        'title': '삼성전자 반도체 공고', 'due_at': '2026-11-11T15:00:00+09:00',
+    }).json()
+    low = task(auth, title='가 낮은 우선순위', deadline_id=due['id'], priority=2)
+    high = task(auth, title='하 높은 우선순위', deadline_id=due['id'], priority=5)
+    mid = task(auth, title='나 보통 우선순위', deadline_id=due['id'], priority=3)
+    unrelated = task(auth, title='별도 일정', latest_end='2026-11-12T00:00:00Z', priority=5)
+
+    listed = client.get('/api/scheduling/tasks', headers=auth).json()
+    assert [r['id'] for r in listed['entries']] == [high['id'], mid['id'], low['id'], unrelated['id']]
+
+    by_deadline = client.get('/api/scheduling/tasks', headers=auth, params={'q': '반도체'}).json()
+    assert [r['id'] for r in by_deadline['entries']] == [high['id'], mid['id'], low['id']]

@@ -6,6 +6,7 @@ import { useCallback, useRef, useState } from "react";
 import { ErrorNotice, Loading } from "@/components/feedback";
 import { PageHeading } from "@/components/page-heading";
 import { CategoryBadge } from "@/components/category-badge";
+import { PriorityBadge } from "@/components/priority-badge";
 import { errorMessage } from "@/lib/api/client";
 import { useResource } from "@/lib/api/use-resource";
 import { tasksApi } from "./api";
@@ -115,6 +116,7 @@ export function TaskDetail({
                       : "시간 미정 할 일"}
                   </span>
                   <CategoryBadge value={data.category} />
+                  <PriorityBadge value={data.priority} />
                 </div>
                 {!editing && (
                   <button
@@ -227,7 +229,9 @@ export function TaskDetail({
                       </div>
                       <div>
                         <dt>우선순위</dt>
-                        <dd>{data.priority}</dd>
+                        <dd>
+                          <PriorityBadge value={data.priority} />
+                        </dd>
                       </div>
                       <div>
                         <dt>등록 일시</dt>

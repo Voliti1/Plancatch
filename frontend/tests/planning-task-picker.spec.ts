@@ -149,3 +149,63 @@ test("task list can browse later pages, search with no matches, and retry failur
     await panel.evaluate((el) => el.scrollHeight > 0 && el.clientHeight <= 400),
   ).toBe(true);
 });
+
+test("enter key triggers immediate search without outer form submit, keeps list visible while loading, orders by priority, and shows empty flexible guidance", async ({
+  page,
+}) => {
+  const priorityRows = [
+    { ...row("p-low", "가 낮은 우선순위", "2026-11-11T05:00:00Z"), priority: 2 },
+    { ...row("p-high", "하 높은 우선순위", "2026-11-11T05:00:00Z"), priority: 5 },
+    { ...row("p-mid", "나 보통 우선순위", "2026-11-11T05:00:00Z"), priority: 4 },
+  ];
+  await mockApi(page);
+  await login(page);
+  let releaseDelayed: (() => void) | null = null;
+  await page.route("**/test-api/api/scheduling/tasks?*", async (r) => {
+    const q = new URL(r.request().url()).searchParams.get("q") ?? "";
+    if (q === "지연") {
+      await new Promise<void>((resolve) => {
+        releaseDelayed = resolve;
+      });
+      return r.fulfill({ json: { entries: [priorityRows[1]], has_more: false } });
+    }
+    return r.fulfill({
+      json: {
+        entries: priorityRows.filter((t) => t.title.includes(q)),
+        has_more: false,
+        next_offset: null,
+      },
+    });
+  });
+  let writes = 0;
+  page.on("request", (r) => {
+    if (r.method() !== "GET") writes++;
+  });
+  await page.goto("/planning");
+
+  const search = page.getByRole("searchbox", { name: "할 일 제목 검색" });
+  const panel = page.getByRole("region", { name: "시간을 정할 할 일 목록" });
+
+  await expect(panel.locator(".checkbox-row > span")).toHaveText([
+    /하 높은 우선순위.*매우 높음.*60분/,
+    /나 보통 우선순위.*높음.*60분/,
+    /가 낮은 우선순위.*낮음.*60분/,
+  ]);
+
+  await search.fill("지연");
+  await search.press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("검색 중…");
+  await expect(panel.getByRole("checkbox", { name: /가 낮은 우선순위/ })).toBeVisible();
+  expect(writes).toBe(0);
+
+  releaseDelayed!();
+  await expect(panel.getByRole("checkbox")).toHaveCount(1);
+  await expect(panel.getByRole("checkbox", { name: /하 높은 우선순위/ })).toBeChecked({ checked: false });
+
+  await search.fill("없는제목");
+  await search.press("Enter");
+  await expect(panel).toContainText(
+    "시간 미정 할 일(flexible)만 검색되며, 이미 배치된 할 일은 '저장한 시간 다시 정하기' 탭에서 찾을 수 있어요.",
+  );
+  expect(writes).toBe(0);
+});

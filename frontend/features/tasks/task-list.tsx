@@ -5,7 +5,7 @@ import { Empty, ErrorNotice, Loading } from "@/components/feedback";
 import { PageHeading } from "@/components/page-heading";
 import { Pagination } from "@/components/pagination";
 import { useResource } from "@/lib/api/use-resource";
-import type { ScheduleType } from "@/types/task";
+import type { ScheduleType, TaskSort } from "@/types/task";
 import { tasksApi } from "./api";
 import { TaskRows } from "./task-rows";
 import { NewRegistrationLink } from "@/features/deadlines/new-registration-link";
@@ -13,9 +13,11 @@ import { NewRegistrationLink } from "@/features/deadlines/new-registration-link"
 export function TaskList() {
   const completedLabelId = useId();
   const typeLabelId = useId();
+  const sortLabelId = useId();
   const [filters, setFilters] = useState({
     completed: "all",
     type: "all",
+    sort: "recent" as TaskSort,
     category: null as Category | null,
     page: 0,
   });
@@ -64,12 +66,30 @@ export function TaskList() {
             <option value="fixed">시간이 정해진 일정</option>
           </select>
         </label>
+        <label>
+          <span id={sortLabelId}>정렬 기준</span>
+          <select
+            aria-labelledby={sortLabelId}
+            value={filters.sort}
+            onChange={(event) =>
+              setFilters({
+                ...filters,
+                sort: event.target.value as TaskSort,
+                page: 0,
+              })
+            }
+          >
+            <option value="recent">최근 등록 순</option>
+            <option value="priority">우선순위 높은 순</option>
+          </select>
+        </label>
       </div>
       <TaskPage
-        key={`${filters.completed}-${filters.type}-${filters.page}`}
+        key={`${filters.completed}-${filters.type}-${filters.sort}-${filters.page}`}
         category={filters.category}
         completed={filters.completed}
         type={filters.type}
+        sort={filters.sort}
         page={filters.page}
         onPage={(page) => setFilters({ ...filters, page })}
       />
@@ -80,12 +100,14 @@ function TaskPage({
   category,
   completed,
   type,
+  sort,
   page,
   onPage,
 }: {
   category: Category | null;
   completed: string;
   type: string;
+  sort: TaskSort;
   page: number;
   onPage: (page: number) => void;
 }) {
@@ -96,8 +118,9 @@ function TaskPage({
         offset: page * 50,
         is_completed: completed === "all" ? undefined : completed === "true",
         schedule_type: type === "all" ? undefined : (type as ScheduleType),
+        sort,
       }),
-    [completed, type, page, category],
+    [completed, type, sort, page, category],
   );
   const { data, error, loading, reload } = useResource(loader);
   if (loading) return <Loading />;
@@ -107,7 +130,9 @@ function TaskPage({
       <section className="card">
         <div className="section-header">
           <h2>작업 목록</h2>
-          <span className="small muted">최근 등록 순</span>
+          <span className="small muted">
+            {sort === "priority" ? "우선순위 높은 순" : "최근 등록 순"}
+          </span>
         </div>
         {data?.length ? (
           <TaskRows tasks={data} onUpdated={reload} />
