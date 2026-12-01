@@ -119,7 +119,7 @@ def test_task_list_sort_by_priority_and_dashboard_tie_breaker():
         "title": "완료 최고", "priority": 5, "is_completed": True,
     }).json()
 
-    recent = client.get("/api/tasks", headers=auth).json()
+    recent = client.get("/api/tasks?sort=default", headers=auth).json()
     assert {row["id"] for row in recent} == {done_top["id"], mid["id"], high["id"], low["id"]}
 
     by_priority = client.get("/api/tasks?sort=priority", headers=auth).json()

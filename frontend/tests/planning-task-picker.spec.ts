@@ -205,7 +205,7 @@ test("enter key triggers immediate search without outer form submit, keeps list 
   await search.fill("없는제목");
   await search.press("Enter");
   await expect(panel).toContainText(
-    "시간 미정 할 일(flexible)만 검색되며, 이미 배치된 할 일은 '저장한 시간 다시 정하기' 탭에서 찾을 수 있어요.",
+    "시간 미정 할 일은 '시간 미정 할 일' 탭에서, 이미 배치된 일정은 '저장한 시간 다시 정하기' 탭에서 검색할 수 있어요.",
   );
   expect(writes).toBe(0);
 });

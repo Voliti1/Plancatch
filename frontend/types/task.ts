@@ -29,7 +29,7 @@ export interface Task extends TaskInput {
   created_at: string;
   updated_at: string;
 }
-export type TaskSort = "recent" | "priority";
+export type TaskSort = "default" | "priority";
 export interface TaskFilters {
   dashboard?: boolean;
   category?: Category | null;

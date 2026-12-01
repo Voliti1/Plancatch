@@ -71,7 +71,7 @@ def list_tasks(
     offset: Annotated[int, Query(ge=0)] = 0,
     category: Category | None = None,
     dashboard: bool = False,
-    sort: Literal["recent", "priority"] = "recent",
+    sort: Literal["default", "recent", "priority"] = "default",
 ) -> list[TaskResponse]:
     response.headers["Cache-Control"] = "no-store"
     summary = placement_summary(current_user.id)

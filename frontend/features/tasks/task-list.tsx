@@ -17,7 +17,7 @@ export function TaskList() {
   const [filters, setFilters] = useState({
     completed: "all",
     type: "all",
-    sort: "recent" as TaskSort,
+    sort: "default" as TaskSort,
     category: null as Category | null,
     page: 0,
   });
@@ -79,7 +79,7 @@ export function TaskList() {
               })
             }
           >
-            <option value="recent">최근 등록 순</option>
+            <option value="default">최근 등록 순</option>
             <option value="priority">우선순위 높은 순</option>
           </select>
         </label>
