@@ -89,36 +89,36 @@ test("image upload requires consent, preserves missing time and original preview
   ).setInputFiles({ name: "캡처.png", mimeType: "image/png", buffer: png });
   expect(uploads).toBe(0);
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page).toHaveURL(/\/sources\/ai-source\/review$/);
   const consent = page.getByRole("checkbox");
   await expect(
-    page.getByRole("button", { name: "동의하고 찾은 날짜 확인 시작" }),
+    page.getByRole("button", { name: "동의하고 일정 검토 시작" }),
   ).toBeDisabled();
   await expect(page.getByRole("img")).toBeVisible();
   expect(state.starts).toBe(0);
   await consent.check();
   await page
-    .getByRole("button", { name: "동의하고 찾은 날짜 확인 시작" })
+    .getByRole("button", { name: "동의하고 일정 검토 시작" })
     .click();
   await expect(page).toHaveURL(/\/analyses\/analysis-1$/);
   await expect(page.getByRole("region", { name: "원본 이미지" })).toBeVisible();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue(enteredTitle);
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "11월 1일 · 일시 입력 필요" }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(0);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("직접 입력한 제목");
   await page
-    .getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true })
+    .getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true })
     .fill("2026-11-01T18:00");
   await page.getByRole("checkbox", { name: "등록할 일정에 포함 1" }).check();
   await page
@@ -128,7 +128,7 @@ test("image upload requires consent, preserves missing time and original preview
     .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료" }),
+    page.getByRole("heading", { name: "일정 등록 완료" }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.deadlines[0].title).toBe("직접 입력한 제목");
@@ -219,7 +219,7 @@ test("image correction requires fresh consent, preserves text after failure and 
     .getByRole("link", { name: "교정한 글의 검토 결과 보기 →" })
     .click();
   await expect(page).toHaveURL(/\/analyses\/analysis-corrected$/);
-  await expect(page.getByLabel("찾은 마감일 1 마감일 (한국 시간)")).toHaveValue(
+  await expect(page.getByLabel("찾은 일정 1 마감일 (한국 시간)")).toHaveValue(
     "2026-11-02T18:00",
   );
   await expect(
@@ -280,16 +280,16 @@ test("text PDF opens review without consent and allows selecting a deadline cand
   });
   await expect(page.getByText("PDF 1개 선택됨")).toBeVisible();
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("서류 접수");
   await expect(
-    page.getByLabel("찾은 마감일 2 제목", { exact: true }),
+    page.getByLabel("찾은 일정 2 제목", { exact: true }),
   ).toHaveValue("추가 서류 제출");
   await expect(
-    page.getByLabel("찾은 마감일 2 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 2 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("2026-11-12T17:00");
   await expect(page.getByText("PDF 2페이지", { exact: true })).toBeVisible();
   await expect(page.getByText("PDF 3페이지", { exact: true })).toBeVisible();
@@ -303,7 +303,7 @@ test("text PDF opens review without consent and allows selecting a deadline cand
     .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료" }),
+    page.getByRole("heading", { name: "일정 등록 완료" }),
   ).toBeVisible();
   await expect(page.getByText("PDF 3페이지", { exact: true })).toBeVisible();
   expect(state.deadlines.map((item) => item.title)).toEqual(["추가 서류 제출"]);
@@ -362,7 +362,7 @@ test("reused PDF review opens the existing analysis", async ({ page }) => {
   await page.goto("/analyses/reused-file");
   await expect(page).toHaveURL(/\/analyses\/analysis-1$/);
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toBeVisible();
 });
 
@@ -428,7 +428,7 @@ for (const scenario of [
   },
   {
     transcript: "지원서 접수",
-    company: "SK하이닉스 (찾은 마감일 제목에서 확인)",
+    company: "SK하이닉스 (찾은 일정 제목에서 확인)",
     title: "2025 하반기 SK하이닉스 신입사원 채용 지원서 접수",
   },
   {
@@ -489,7 +489,7 @@ for (const scenario of [
       ).toBeVisible();
     }
     await expect(
-      page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+      page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
     ).toHaveValue(due);
     expect(state.starts).toBe(0);
     expect(state.deadlines).toHaveLength(0);
@@ -559,7 +559,7 @@ for (const scenario of [
     await login(page);
     await page.goto("/analyses/analysis-1");
     await expect(
-      page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+      page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
     ).toHaveValue(scenario.expected);
     await expect(
       page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),
@@ -589,7 +589,7 @@ for (const scenario of [
       .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
       .click();
     await expect(
-      page.getByRole("heading", { name: "마감일 등록 완료" }),
+      page.getByRole("heading", { name: "일정 등록 완료" }),
     ).toBeVisible();
     expect(state.deadlines).toHaveLength(1);
     expect(state.deadlines[0].due_at).toBe(
@@ -636,7 +636,7 @@ test("이전 결과에 제안된 날짜를 지워서 저장하면 다시 채우�
   });
   await login(page);
   await page.goto("/analyses/analysis-1");
-  const input = page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", {
+  const input = page.getByLabel("찾은 일정 1 마감일 (한국 시간)", {
     exact: true,
   });
   await expect(input).toHaveValue("2026-10-27T17:00");
@@ -650,7 +650,7 @@ test("이전 결과에 제안된 날짜를 지워서 저장하면 다시 채우�
   await expect(input).toHaveValue("");
   await page.reload();
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   expect(state.starts).toBe(0);
 });

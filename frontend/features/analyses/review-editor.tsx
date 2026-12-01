@@ -344,9 +344,7 @@ export function ReviewEditor({
           const isEvent = draft.entryKind === "event";
           return (
             <article className="analysis-candidate" key={draft.id}>
-              <h3>
-                {isEvent ? `찾은 일정 ${index + 1}` : `찾은 마감일 ${index + 1}`}
-              </h3>
+              <h3>{`찾은 일정 ${index + 1}`}</h3>
               <label className="checkbox">
                 <input
                   type="checkbox"
@@ -358,9 +356,7 @@ export function ReviewEditor({
                 등록할 일정에 포함 {index + 1}
               </label>
               <label htmlFor={`${formId}-${index}-title`}>
-                {isEvent
-                  ? `찾은 일정 ${index + 1} 제목`
-                  : `찾은 마감일 ${index + 1} 제목`}
+                {`찾은 일정 ${index + 1} 제목`}
               </label>
               <input
                 id={`${formId}-${index}-title`}
@@ -413,7 +409,7 @@ export function ReviewEditor({
               ) : (
                 <>
                   <label htmlFor={`${formId}-${index}-due`}>
-                    찾은 마감일 {index + 1} 마감일 ({zoneLabel})
+                    찾은 일정 {index + 1} 마감일 ({zoneLabel})
                   </label>
                   <input
                     id={`${formId}-${index}-due`}
@@ -434,7 +430,7 @@ export function ReviewEditor({
               {(analysis.date_choices?.length ?? 0) > 0 && (
                 <div
                   role="group"
-                  aria-label={`찾은 마감일 ${index + 1} 읽은 날짜 선택`}
+                  aria-label={`찾은 일정 ${index + 1} 읽은 날짜 선택`}
                 >
                   <p className="small muted">
                     {analysis.model.startsWith("image:")
@@ -500,8 +496,8 @@ export function ReviewEditor({
                 !draft.due && (
                   <p className="notice small">
                     {originalDate
-                      ? `자료 내용 마감 날짜는 ${originalDate}이에요. 마감 시각을 직접 입력하고 찾은 마감일을 포함해 주세요.`
-                      : "자료 내용에서 날짜를 확정하지 못했어요. 마감일을 직접 확인하거나 찾은 마감일을 제외해 주세요."}
+                      ? `자료 내용 마감 날짜는 ${originalDate}이에요. 마감 시각을 직접 입력하고 찾은 일정을 포함해 주세요.`
+                      : "자료 내용에서 날짜를 확정하지 못했어요. 마감일을 직접 확인하거나 찾은 일정을 제외해 주세요."}
                   </p>
                 )}
               {!isEvent && (
@@ -524,9 +520,7 @@ export function ReviewEditor({
                 />
               )}
               <label htmlFor={`${formId}-${index}-description`}>
-                {isEvent
-                  ? `찾은 일정 ${index + 1} 설명 (선택)`
-                  : `찾은 마감일 ${index + 1} 설명 (선택)`}
+                {`찾은 일정 ${index + 1} 설명 (선택)`}
               </label>
               <textarea
                 id={`${formId}-${index}-description`}
@@ -543,7 +537,7 @@ export function ReviewEditor({
         })}
         {drafts.length === 0 && (
           <p className="notice">
-            찾은 마감일이 없어요. 자료 내용과 주의사항을 확인해 주세요.
+            찾은 일정이 없어요. 자료 내용과 주의사항을 확인해 주세요.
           </p>
         )}
         {drafts.length > 0 && (
@@ -553,8 +547,7 @@ export function ReviewEditor({
               onChange={(value) => setReminders(value ?? newReminderSettings())}
             />
             <p className="small muted">
-              선택한 마감일에 같은 알림을 적용해요. 일정 등록을 누를 때
-              저장돼요.
+              선택한 일정에 같은 알림을 적용해요. 일정 등록을 누를 때 저장돼요.
             </p>
           </div>
         )}
@@ -565,8 +558,7 @@ export function ReviewEditor({
             </p>
           )}
           <p>
-            {selected.length}개 선택 · 승인 전에는 실제 마감일이 생성되지
-            않아요.
+            {selected.length}개 선택 · 승인 전에는 실제 일정이 생성되지 않아요.
           </p>
           {dirty && (
             <p className="notice small">
@@ -574,9 +566,7 @@ export function ReviewEditor({
             </p>
           )}
           {selected.some((item) =>
-            item.entryKind === "event"
-              ? !item.start || !item.end
-              : !item.due,
+            item.entryKind === "event" ? !item.start || !item.end : !item.due,
           ) && (
             <p className="notice small">
               등록할 항목의 날짜와 시간을 입력하거나 선택을 해제해 주세요.
@@ -599,7 +589,7 @@ export function ReviewEditor({
             </button>
           </div>
           <p className="muted small">
-            선택한 마감일을 등록해요. 캘린더에 바로 표시되며, 구글 계정을
+            선택한 일정을 등록해요. 캘린더에 바로 표시되며, 구글 계정을
             연결했다면 자동으로 반영돼요.
           </p>
           <div className="review-secondary-actions">
@@ -633,7 +623,7 @@ export function ReviewEditor({
               aria-label="분석 전체 거부 확인"
             >
               <p>
-                선택 여부와 관계없이 이번 분석 결과 전체를 거부해요. 마감일은
+                선택 여부와 관계없이 이번 분석 결과 전체를 거부해요. 일정은
                 생성되지 않아요.
               </p>
               <div className="form-actions">

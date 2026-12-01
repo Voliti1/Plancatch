@@ -52,7 +52,7 @@ for (const [kind, model] of [
     await second.getByLabel("안전 마감일 사용", { exact: true }).uncheck();
     await page.getByRole("button", { name: /선택한 2개 일정 등록/ }).click();
     await expect(
-      page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+      page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
     ).toBeVisible();
     expect(state.deadlines.map((d) => d.safety_buffer_minutes)).toEqual([
       1640,
@@ -94,7 +94,7 @@ test("review safety validation prevents writes and keeps edits through a failed 
   await page.unroute("**/test-api/api/ai-analyses/analysis-1");
   await page.getByRole("button", { name: /선택한 1개 일정 등록/ }).click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines[0].safety_buffer_minutes).toBe(60);
 });

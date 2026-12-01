@@ -49,7 +49,7 @@ test("URL and text source registration and empty list", async ({ page }) => {
     .click();
   await page.getByLabel("일정 제목 (선택)").fill("수업 공지");
   await (await sourceInput(page, "url")).fill("https://example.com/notice");
-  await page.getByRole("button", { name: "저장하고 마감일 확인하기" }).click();
+  await page.getByRole("button", { name: "저장하고 일정 확인하기" }).click();
   await expect(page).toHaveURL(/\/sources\/source-1\/review$/);
   await page.goto("/sources");
   await expect(page.getByRole("heading", { name: "수업 공지" })).toBeVisible();
@@ -57,7 +57,7 @@ test("URL and text source registration and empty list", async ({ page }) => {
     .getByRole("link", { name: "+ 새 일정 등록하기", exact: true })
     .click();
   await (await sourceInput(page, "text")).fill("다음 주 발표 자료 제출");
-  await page.getByRole("button", { name: "저장하고 마감일 확인하기" }).click();
+  await page.getByRole("button", { name: "저장하고 일정 확인하기" }).click();
   await expect(page).toHaveURL(/\/sources\/source-2\/review$/);
   await page.goto("/sources");
   await page.getByText("텍스트 내용 보기").click();

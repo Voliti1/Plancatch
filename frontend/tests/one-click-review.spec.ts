@@ -11,7 +11,7 @@ test("one click saves every edit before approving the returned revision, double 
   await login(page);
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("한 번에 등록");
   const requests: { method: string; body: unknown }[] = [];
   page.on("request", (request) => {
@@ -26,7 +26,7 @@ test("one click saves every edit before approving the returned revision, double 
     button.click();
   });
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(requests.map((r) => r.method)).toEqual(["PATCH", "POST"]);
   expect(requests[1].body).toEqual({ revision: 2 });
@@ -41,7 +41,7 @@ test("save failure never approves and retains inputs for a one click retry", asy
   await login(page);
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("저장 실패 후 유지");
   let failed = true,
     approvals = 0;
@@ -60,12 +60,12 @@ test("save failure never approves and retains inputs for a one click retry", asy
   expect(approvals).toBe(0);
   expect(state.deadlines).toHaveLength(0);
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("저장 실패 후 유지");
   failed = false;
   await register(page).click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(approvals).toBe(1);
 });
@@ -76,7 +76,7 @@ test("failed approval keeps acknowledged revision and retries without saving aga
   await login(page);
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("승인 재시도");
   await page
     .getByLabel("구글 캘린더 알림", { exact: true })
@@ -109,7 +109,7 @@ test("failed approval keeps acknowledged revision and retries without saving aga
   expect(patches).toBe(1);
   expect(state.deadlines).toHaveLength(0);
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("승인 재시도");
   await expect(page.getByLabel("알림 1 방식", { exact: true })).toHaveValue(
     "email",
@@ -117,7 +117,7 @@ test("failed approval keeps acknowledged revision and retries without saving aga
   failed = false;
   await register(page).click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(patches).toBe(1);
   expect(revisions).toEqual([2, 2]);
@@ -167,7 +167,7 @@ test("untouched candidates skip save; lost approval response can retry without d
   expect(state.deadlines).toHaveLength(1);
   await register(page).click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(patches).toBe(0);
@@ -179,7 +179,7 @@ test("a changed revision blocks registration and preserves edited values", async
   await login(page);
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("충돌 시 유지");
   state.analyses[0].revision = 2;
   await register(page).click();
@@ -187,7 +187,7 @@ test("a changed revision blocks registration and preserves edited values", async
     "버전이 바뀌었어요",
   );
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("충돌 시 유지");
   expect(state.deadlines).toHaveLength(0);
 });
@@ -198,7 +198,7 @@ test("leaving while edits save cancels the following approval", async ({
   await login(page);
   await page.goto("/analyses/analysis-1");
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("이동한 화면");
   let release!: () => void;
   const wait = new Promise<void>((resolve) => (release = resolve));

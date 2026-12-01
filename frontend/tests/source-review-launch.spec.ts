@@ -123,7 +123,7 @@ test("an interrupted text review still needs consent before a new external reque
   await login(page);
   await page.goto("/sources/saved-source/review");
   const button = page.getByRole("button", {
-    name: "동의하고 찾은 날짜 확인 시작",
+    name: "동의하고 일정 검토 시작",
     exact: true,
   });
   await expect(button).toBeDisabled();
@@ -145,15 +145,15 @@ test("saving a URL proceeds to HTML review without detail clicks or AI transmiss
     .fill("내가 입력한 일정 제목");
   await (await sourceInput(page, "url")).fill("https://example.com/notice");
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page).toHaveURL(/\/analyses\/analysis-1$/);
   await expect(
-    page.getByRole("heading", { name: "마감일 검토", exact: true }),
+    page.getByRole("heading", { name: "일정 검토", exact: true }),
   ).toBeVisible();
   expect(state).toMatchObject({ creates: 1, extracts: 1, analyses: 1 });
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("내가 입력한 일정 제목");
 });
 
@@ -165,17 +165,29 @@ test("text consent is required once before external analysis; reload reuses resu
   await page.goto("/sources/new");
   await (await sourceInput(page, "text")).fill(aiSource.original_text!);
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page).toHaveURL(/\/sources\/saved-source\/review$/);
   const button = page.getByRole("button", {
-    name: "동의하고 찾은 날짜 확인 시작",
+    name: "동의하고 일정 검토 시작",
   });
+  await expect(
+    page.getByRole("heading", { name: "일정 검토 준비", exact: true }),
+  ).toBeVisible();
   await expect(button).toBeDisabled();
   expect(state.analyses).toBe(0);
   await page.getByRole("checkbox").check();
   await button.click();
   await expect(page).toHaveURL(/\/analyses\/analysis-1$/);
+  await expect(
+    page.getByRole("heading", { name: "AI 일정 검토", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "찾은 일정", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
+  ).toBeVisible();
   await page.goto("/sources/saved-source/review");
   await expect(page).toHaveURL(/\/analyses\/analysis-1$/);
   expect(state).toMatchObject({ creates: 1, extracts: 1, analyses: 1 });
@@ -190,7 +202,7 @@ test("extraction retry keeps the saved source and lost analysis reply reuses his
   await page.goto("/sources/new");
   await (await sourceInput(page, "url")).fill("https://example.com/notice");
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   const alert = page
     .getByRole("region", { name: "등록한 자료 검토" })
@@ -214,7 +226,7 @@ test("changed text requires fresh consent and leaving the page prevents later st
   await login(page);
   await page.goto("/sources/saved-source/review");
   const button = page.getByRole("button", {
-    name: "동의하고 찾은 날짜 확인 시작",
+    name: "동의하고 일정 검토 시작",
   });
   await expect(button).toBeDisabled();
   await page.getByRole("checkbox").check();

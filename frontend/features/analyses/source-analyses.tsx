@@ -54,11 +54,11 @@ export function SourceAnalyses({
   }
   return (
     <section className="card form-card analysis-launch">
-      <h2>{urlOnly ? "2. 마감일 찾기" : "2. AI 마감일 분석"}</h2>
+      <h2>{urlOnly ? "2. 일정 찾기" : "2. AI 일정 분석"}</h2>
       <p className="muted">
         {urlOnly
           ? "링크에 적힌 날짜를 찾아요. 외부 AI에 내용을 보내지 않아요. 찾은 날짜를 직접 확인한 뒤 등록해 주세요."
-          : "동의한 자료 내용을 AI(구글 Gemini)로 분석해 마감일을 찾아요. 찾은 날짜를 직접 확인한 뒤 등록해 주세요."}
+          : "동의한 자료 내용을 AI(구글 Gemini)로 분석해 일정을 찾아요. 찾은 날짜를 직접 확인한 뒤 등록해 주세요."}
       </p>
       {!extracted && (
         <p className="notice">내용을 먼저 불러온 뒤 분석을 시작해 주세요.</p>
@@ -85,14 +85,14 @@ export function SourceAnalyses({
         <span id={consentId}>
           {urlOnly
             ? "페이지에서 찾은 날짜를 직접 확인한 뒤 등록할게요."
-            : "마감일을 찾기 위해 이 글 내용 전체를 AI(구글 Gemini)에 보내 분석하는 데 동의해요."}
+            : "일정을 찾기 위해 이 글 내용 전체를 AI(구글 Gemini)에 보내 분석하는 데 동의해요."}
         </span>
       </label>
       <button
         disabled={disabled || busy || !consent || !allowed}
         onClick={() => void start()}
       >
-        {busy ? "분석 요청 중…" : urlOnly ? "마감일 찾기" : "AI 분석 시작"}
+        {busy ? "분석 요청 중…" : urlOnly ? "일정 찾기" : "AI 분석 시작"}
       </button>
       {error && <ErrorNotice message={error} />}
       <div className="analysis-history">

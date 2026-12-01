@@ -79,8 +79,8 @@ export function ImageTextCorrection({ analysis }: { analysis: Analysis }) {
       <summary>이미지에서 읽은 글 교정</summary>
       <form onSubmit={submit} aria-label="이미지 자료 내용 교정">
         <p id={helpId} className="small muted">
-          이미지와 읽어 온 글을 비교해 오타를 고쳐 주세요. 교정한 글로 새 찾은
-          마감일을 만들고, 마감일은 새 검토에서 승인하면 등록돼요.
+          이미지와 읽어 온 글을 비교해 오타를 고쳐 주세요. 교정한 글로 일정을
+          다시 찾고, 새 검토에서 승인하면 등록돼요.
         </p>
         <fieldset disabled={working || saved}>
           <label>

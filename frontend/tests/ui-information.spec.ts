@@ -41,7 +41,7 @@ for (const length of [30000, 30001]) {
     await page.goto("/sources/ai-source");
     const launch = page.locator(".analysis-launch");
     await expect(
-      launch.getByRole("heading", { name: "2. AI 마감일 분석" }),
+      launch.getByRole("heading", { name: "2. AI 일정 분석" }),
     ).toBeVisible();
     await expect(launch.getByText(/분석 한도 40,000자/)).toHaveCount(
       length > 30000 ? 1 : 0,

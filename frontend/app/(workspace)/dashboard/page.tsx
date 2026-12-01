@@ -35,7 +35,7 @@ export default function DashboardPage() {
             <span>1</span>공고·안내문 올리기
           </li>
           <li>
-            <span>2</span>마감일 확인 후 등록
+            <span>2</span>일정 확인 후 등록
           </li>
           <li>
             <span>3</span>캘린더에 시간 잡기

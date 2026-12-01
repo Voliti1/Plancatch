@@ -177,8 +177,8 @@ test("AI review warns on edits, preserves them on error and clears after saving"
   await mockAnalyses(page);
   await login(page);
   await page.goto("/analyses/" + readyAnalysis.id);
-  const title = page.getByLabel("찾은 마감일 1 제목", { exact: true });
-  await title.fill("[테스트] 수정한 찾은 마감일");
+  const title = page.getByLabel("찾은 일정 1 제목", { exact: true });
+  await title.fill("[테스트] 수정한 찾은 일정");
   await page.route("**/test-api/api/ai-analyses/analysis-1", (route) =>
     route.request().method() === "PATCH"
       ? route.fulfill({
@@ -192,7 +192,7 @@ test("AI review warns on edits, preserves them on error and clears after saving"
     .click();
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await confirmMove(page, false, () => sources(page).click());
-  await expect(title).toHaveValue("[테스트] 수정한 찾은 마감일");
+  await expect(title).toHaveValue("[테스트] 수정한 찾은 일정");
   await page.unroute("**/test-api/api/ai-analyses/analysis-1");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })

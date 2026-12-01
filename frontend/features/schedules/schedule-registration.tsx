@@ -284,7 +284,7 @@ export function ScheduleRegistration({
       <PageHeading
         eyebrow="새 일정"
         title="새 일정 등록"
-        description="공고·안내문에서 마감일을 자동으로 찾거나, 일정을 직접 만들 수 있어요."
+        description="공고·안내문에서 일정을 자동으로 찾거나, 일정을 직접 만들 수 있어요."
       />
       <RegistrationTabs<RegistrationMode>
         id={id}

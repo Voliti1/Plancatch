@@ -111,15 +111,9 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
         ← 자료 상세
       </Link>
       <PageHeading
-        eyebrow={
-          fromPdf
-            ? "PDF DEADLINE REVIEW"
-            : fromHtml
-              ? "마감일 확인"
-              : "마감일 확인"
-        }
-        title={fromHtml || fromPdf ? "마감일 검토" : "AI 마감일 검토"}
-        description="추출된 마감일과 짧은 근거를 확인하고 필요한 마감일만 승인하세요."
+        eyebrow={fromPdf ? "PDF SCHEDULE REVIEW" : "일정 확인"}
+        title={fromHtml || fromPdf ? "일정 검토" : "AI 일정 검토"}
+        description="찾은 일정과 짧은 근거를 확인하고 필요한 일정만 승인하세요."
       />
       <p>
         <span className="tag">
@@ -148,7 +142,7 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
             ? "페이지의 접수 기간을 확인하고 있어요."
             : fromPdf
               ? "PDF에서 접수·제출 기간을 확인하고 있어요."
-              : "AI가 찾은 마감일을 분석하고 있어요. 완료될 때까지 상태를 확인해요."}
+              : "AI가 찾은 일정을 분석하고 있어요. 완료될 때까지 상태를 확인해요."}
         </p>
       )}
       {poll.error && <ErrorNotice message={poll.error} retry={poll.resume} />}
@@ -182,7 +176,7 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
           <h2>읽어 온 날짜로 검토 계속하기</h2>
           <p>
             기존 오류 기록은 유지해요. 같은 자료 내용을 외부 AI에 보내지 않고 새
-            마감일 확인를 만듭니다.
+            일정 검토를 시작해요.
           </p>
           <ul>
             {data.date_choices?.map((choice) => (
@@ -235,56 +229,57 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
         <ReviewSummary analysis={data} />
       </div>
       {data.model.startsWith("image:") && <SourceImage id={data.source_id} />}
-      {data.status === "approved" && (() => {
-        const deadlineIds = data.approved_deadline_ids;
-        const taskIds = data.approved_task_ids ?? [];
-        const onlyTasks = deadlineIds.length === 0 && taskIds.length > 0;
-        return (
-          <section className="card analysis-approved">
-            <h2>{onlyTasks ? "일정 등록 완료" : "마감일 등록 완료"}</h2>
-            <p>
-              {onlyTasks
-                ? `선택한 찾은 일정 ${taskIds.length}개를 캘린더 일정으로 등록했어요.`
-                : `선택한 찾은 마감일 ${deadlineIds.length}개를 마감일로 등록했어요.`}
-            </p>
-            <ul>
-              {deadlineIds.map((id, index) => (
-                <li key={id}>
-                  <Link
-                    className="source-detail-link"
-                    href={`/deadlines/${encodeURIComponent(id)}`}
-                  >
-                    생성된 마감일 {index + 1} 보기 →
-                  </Link>
-                </li>
-              ))}
-              {taskIds.map((id, index) => (
-                <li key={id}>
-                  <Link
-                    className="source-detail-link"
-                    href={`/tasks/${encodeURIComponent(id)}`}
-                  >
-                    생성된 일정 {index + 1} 보기 →
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link
-              className="button secondary"
-              href={onlyTasks ? "/tasks" : "/deadlines"}
-            >
-              일정 목록 보기
-            </Link>
-            <p className="small muted">
-              구글 계정이 연결되어 있으면 등록한{" "}
-              {onlyTasks ? "일정" : "마감일"}이 구글 캘린더에도 자동 반영돼요.
-            </p>
-          </section>
-        );
-      })()}
+      {data.status === "approved" &&
+        (() => {
+          const deadlineIds = data.approved_deadline_ids;
+          const taskIds = data.approved_task_ids ?? [];
+          const onlyTasks = deadlineIds.length === 0 && taskIds.length > 0;
+          return (
+            <section className="card analysis-approved">
+              <h2>일정 등록 완료</h2>
+              <p>
+                {onlyTasks
+                  ? `선택한 일정 ${taskIds.length}개를 캘린더 일정으로 등록했어요.`
+                  : `선택한 일정 ${deadlineIds.length}개를 마감일로 등록했어요.`}
+              </p>
+              <ul>
+                {deadlineIds.map((id, index) => (
+                  <li key={id}>
+                    <Link
+                      className="source-detail-link"
+                      href={`/deadlines/${encodeURIComponent(id)}`}
+                    >
+                      생성된 마감일 {index + 1} 보기 →
+                    </Link>
+                  </li>
+                ))}
+                {taskIds.map((id, index) => (
+                  <li key={id}>
+                    <Link
+                      className="source-detail-link"
+                      href={`/tasks/${encodeURIComponent(id)}`}
+                    >
+                      생성된 일정 {index + 1} 보기 →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                className="button secondary"
+                href={onlyTasks ? "/tasks" : "/deadlines"}
+              >
+                일정 목록 보기
+              </Link>
+              <p className="small muted">
+                구글 계정이 연결되어 있으면 등록한 일정이 구글 캘린더에도 자동
+                반영돼요.
+              </p>
+            </section>
+          );
+        })()}
       {data.status === "rejected" && (
         <p className="notice" role="status">
-          분석 결과를 전체 거부했어요. 이 분석으로 생성된 마감일은 없어요.
+          분석 결과를 전체 거부했어요. 이 분석으로 생성된 일정은 없어요.
         </p>
       )}
       {hasSnapshot && (
@@ -331,14 +326,7 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
           </section>
         )}
         <section className="card analysis-review">
-          <h2>
-            {data.candidates.length > 0 &&
-            data.candidates.every((c) => c.entry_kind === "event")
-              ? "찾은 일정"
-              : data.candidates.some((c) => c.entry_kind === "event")
-                ? "찾은 마감일 · 일정"
-                : "찾은 마감일"}
-          </h2>
+          <h2>찾은 일정</h2>
           <p className="small muted">
             {fromHtml
               ? "페이지에 적힌 마감일을 사용해요. 기업이 마감일을 변경할 수 있으므로 자료 내용도 확인해 주세요."
@@ -365,7 +353,7 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
                     <h3>
                       {isEvent
                         ? `찾은 일정 ${index + 1} · ${candidate.title}`
-                        : `찾은 마감일 ${index + 1} · ${candidate.title}`}
+                        : `찾은 일정 ${index + 1} · ${candidate.title}`}
                     </h3>
                     <p>
                       {candidate.selected ? "포함" : "제외"} ·{" "}
@@ -375,7 +363,7 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
                           : "일정 확인 필요"
                         : candidate.due_at
                           ? formatLocal(candidate.due_at)
-                          : "마감일 확인 필요"}
+                          : "일정 확인 필요"}
                     </p>
                     {!isEvent && (
                       <RemainingPeriod dueAt={candidate.due_at} now={now} />
@@ -383,12 +371,15 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
                     {candidate.description && (
                       <p className="analysis-text">{candidate.description}</p>
                     )}
-                    <CandidateEvidence candidate={candidate} model={data.model} />
+                    <CandidateEvidence
+                      candidate={candidate}
+                      model={data.model}
+                    />
                   </article>
                 );
               })}
               {!isProcessing(data) && data.candidates.length === 0 && (
-                <p>찾은 마감일이 없어요.</p>
+                <p>찾은 일정이 없어요.</p>
               )}
             </>
           )}

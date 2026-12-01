@@ -208,7 +208,7 @@ export function SourceDetail({ id }: { id: string }) {
                     className="button"
                     href={`/sources/${encodeURIComponent(id)}/review`}
                   >
-                    {pdf ? "PDF" : "이미지"} 마감일 검토 →
+                    {pdf ? "PDF" : "이미지"} 일정 검토 →
                   </Link>
                   {pdf && savedPdfConsent && userId && (
                     <button

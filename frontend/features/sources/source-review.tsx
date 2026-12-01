@@ -163,8 +163,8 @@ export function SourceReview({
           );
         setProgress(
           item.source_type === "url"
-            ? "페이지에서 마감일을 확인하고 있어요."
-            : "찾은 날짜 확인를 시작하고 있어요.",
+            ? "페이지에서 일정을 확인하고 있어요."
+            : "일정 검토를 시작하고 있어요.",
         );
         const analysis = await analysesApi.start(
           id,
@@ -206,8 +206,8 @@ export function SourceReview({
         ← 자료 목록
       </Link>
       <PageHeading
-        eyebrow="DEADLINE REVIEW"
-        title="마감일 검토 준비"
+        eyebrow="SCHEDULE REVIEW"
+        title="일정 검토 준비"
         description="자료를 저장했어요. 내용 불러오기 후 바로 검토 화면으로 연결해요."
       />
       <section className="card form-card" aria-label="등록한 자료 검토">
@@ -215,7 +215,7 @@ export function SourceReview({
         <p role="status">{progress}</p>
         <p className="small muted">
           URL은 외부 AI 전송 없이 페이지에서 날짜를 찾아요. 검토 결과를 승인하기
-          전에는 마감일이나 구글 캘린더 일정이 생성되지 않아요.
+          전에는 플랜캐치나 구글 캘린더에 일정이 생성되지 않아요.
         </p>
         {needsConsent && !busy && !error && (
           <>
@@ -247,10 +247,10 @@ export function SourceReview({
               />
               {image
                 ? "이 원본 이미지를 AI(구글 Gemini)에 전송하여 분석하는 데 동의해요."
-                : "마감일을 찾기 위해 이 글 내용 전체를 AI(구글 Gemini)에 보내 분석하는 데 동의해요."}
+                : "일정을 찾기 위해 이 글 내용 전체를 AI(구글 Gemini)에 보내 분석하는 데 동의해요."}
             </label>
             <button disabled={!accepted} onClick={retry}>
-              동의하고 찾은 날짜 확인 시작
+              동의하고 일정 검토 시작
             </button>
           </>
         )}

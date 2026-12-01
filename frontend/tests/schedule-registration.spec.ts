@@ -101,7 +101,7 @@ test("only the selected source tab is saved while inactive drafts are preserved"
       request.method() === "POST" && request.url().endsWith("/api/sources"),
   );
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   expect((await sent).postDataJSON()).toEqual({
     source_type: "url",
@@ -205,14 +205,14 @@ test("empty or invalid selected inputs never post and preserve inactive drafts",
     if (request.method() === "POST") posts.push(request.url());
   });
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "PDF 또는 이미지 파일을 선택해 주세요.",
   );
   await (await sourceInput(page, "url")).fill("javascript:alert(1)");
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "올바른 웹페이지 주소",
@@ -220,7 +220,7 @@ test("empty or invalid selected inputs never post and preserve inactive drafts",
   await (await sourceInput(page, "url")).fill("https://example.com/notice");
   await (await sourceInput(page, "text")).fill("   ");
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "글 내용을 입력해 주세요.",
@@ -252,7 +252,7 @@ test("failed save preserves draft; retry posts the existing contract exactly onc
     await route.fulfill({ status: 503, json: { detail: "테스트 저장 실패" } });
   });
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   try {
     await expect(page.getByRole("button", { name: "저장 중…" })).toBeDisabled();
@@ -277,7 +277,7 @@ test("failed save preserves draft; retry posts the existing contract exactly onc
       request.method() === "POST" && request.url().endsWith("/api/sources"),
   );
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   expect((await sent).postDataJSON()).toEqual({
     source_type: "text",
@@ -316,7 +316,7 @@ test("a late save response cannot navigate away from a fresh registration", asyn
       request.method() === "POST" && request.url().endsWith("/api/sources"),
   );
   await page
-    .getByRole("button", { name: "저장하고 마감일 확인하기", exact: true })
+    .getByRole("button", { name: "저장하고 일정 확인하기", exact: true })
     .click();
   await sent;
   try {

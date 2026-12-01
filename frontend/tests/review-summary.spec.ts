@@ -56,7 +56,7 @@ test("review opens the stored snapshot on demand and preserves candidate edits",
   await expect(displayed).not.toContainText("긴 자료 내용 꼬리말");
   expect((await displayed.innerText()).length).toBeLessThanOrEqual(242);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("수정한 일정 제목");
   await page
     .getByRole("button", { name: "분석 자료 내용 보기", exact: true })
@@ -77,7 +77,7 @@ test("review opens the stored snapshot on demand and preserves candidate edits",
     .click();
   await expect(stored).toHaveCount(0);
   await expect(
-    page.getByLabel("찾은 마감일 1 제목", { exact: true }),
+    page.getByLabel("찾은 일정 1 제목", { exact: true }),
   ).toHaveValue("수정한 일정 제목");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -91,7 +91,7 @@ test("review opens the stored snapshot on demand and preserves candidate edits",
     .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료" }),
+    page.getByRole("heading", { name: "일정 등록 완료" }),
   ).toBeVisible();
   expect(state.deadlines[0].evidence_text).toBe(evidence);
   await page.reload();
@@ -147,14 +147,14 @@ test("source metadata failure does not prevent candidate approval", async ({
   await page.goto("/analyses/analysis-1");
   await expect(
     page.getByText(
-      "자료 정보를 불러오지 못했어요. 마감일 검토는 계속할 수 있어요.",
+      "자료 정보를 불러오지 못했어요. 일정 검토는 계속할 수 있어요.",
     ),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료" }),
+    page.getByRole("heading", { name: "일정 등록 완료" }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
 });

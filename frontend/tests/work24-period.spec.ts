@@ -77,7 +77,7 @@ test("Work24 keeps raw 24:00 and the next-day Seoul midnight through edit, appro
   await expect(region).toContainText("2026. 11. 11.");
   await expect(region).toContainText("다음 날 00:00");
   await expect(region).toContainText("14일 10시간 0분 0초");
-  const dateInput = page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", {
+  const dateInput = page.getByLabel("찾은 일정 1 마감일 (한국 시간)", {
     exact: true,
   });
   await expect(dateInput).toHaveValue("2026-11-11T00:00");
@@ -89,7 +89,7 @@ test("Work24 keeps raw 24:00 and the next-day Seoul midnight through edit, appro
   expect(state.reads).toBe(1);
   expect(state.deadlines).toHaveLength(0);
   await page
-    .getByLabel("찾은 마감일 1 제목", { exact: true })
+    .getByLabel("찾은 일정 1 제목", { exact: true })
     .fill("[테스트] 고용24 지원 일정");
   await page
     .getByRole("button", { name: "검토 내용 저장", exact: true })
@@ -112,7 +112,7 @@ test("Work24 keeps raw 24:00 and the next-day Seoul midnight through edit, appro
   });
   await approve.click();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(Date.parse(state.deadlines[0].due_at)).toBe(
@@ -120,7 +120,7 @@ test("Work24 keeps raw 24:00 and the next-day Seoul midnight through edit, appro
   );
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "마감일 등록 완료", exact: true }),
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
   ).toBeVisible();
   expect(state.deadlines).toHaveLength(1);
   expect(state.starts).toBe(0);
@@ -154,7 +154,7 @@ test("Work24 missing clock and conflicting weekday never prefill a deadline", as
   await expect(region).toContainText("충돌");
   await expect(region).not.toContainText("마감일 (한국 시간)");
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),
@@ -208,7 +208,7 @@ test("Work24 date-only field requires the user to enter a clock", async ({
     page.getByText("자료 내용 마감 날짜는 2026-11-10이에요.", { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("찾은 마감일 1 마감일 (한국 시간)", { exact: true }),
+    page.getByLabel("찾은 일정 1 마감일 (한국 시간)", { exact: true }),
   ).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "선택한 0개 일정 등록", exact: true }),
