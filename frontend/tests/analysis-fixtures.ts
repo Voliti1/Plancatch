@@ -122,16 +122,30 @@ export async function mockAnalyses(
       });
     if (request.method() === "PATCH") {
       expect(body.candidates).toHaveLength(analysis.candidates.length);
-      body.candidates.forEach((item: CandidateEdit) =>
-        expect(Object.keys(item).sort()).toEqual([
-          "description",
-          "due_at",
-          "id",
-          "safety_buffer_minutes",
-          "selected",
-          "title",
-        ]),
-      );
+      body.candidates.forEach((item: CandidateEdit) => {
+        if (item.entry_kind === "event") {
+          expect(Object.keys(item).sort()).toEqual([
+            "description",
+            "due_at",
+            "duration_minutes",
+            "end_at",
+            "entry_kind",
+            "id",
+            "selected",
+            "start_at",
+            "title",
+          ]);
+        } else {
+          expect(Object.keys(item).sort()).toEqual([
+            "description",
+            "due_at",
+            "id",
+            "safety_buffer_minutes",
+            "selected",
+            "title",
+          ]);
+        }
+      });
       analysis.candidates = body.candidates.map((item: CandidateEdit) => ({
         ...analysis.candidates.find((saved) => saved.id === item.id),
         ...item,
@@ -143,6 +157,15 @@ export async function mockAnalyses(
       analysis.status = "approved";
       const selected = analysis.candidates.filter((item) => item.selected);
       for (const candidate of selected) {
+        if (candidate.entry_kind === "event") {
+          const taskId = `approved-task-${(analysis.approved_task_ids?.length ?? 0) + 1}`;
+          candidate.approved_task_id = taskId;
+          analysis.approved_task_ids = [
+            ...(analysis.approved_task_ids ?? []),
+            taskId,
+          ];
+          continue;
+        }
         const deadline = {
           id: `approved-${state.deadlines.length + 1}`,
           source_id: aiSource.id,

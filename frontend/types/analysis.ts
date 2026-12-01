@@ -7,6 +7,10 @@ export interface CandidateEdit {
   description: string | null;
   selected: boolean;
   safety_buffer_minutes?: number | null;
+  entry_kind?: "deadline" | "event";
+  start_at?: string | null;
+  end_at?: string | null;
+  duration_minutes?: number | null;
 }
 export interface AnalysisCandidate extends CandidateEdit {
   evidence_text: string;
@@ -14,6 +18,7 @@ export interface AnalysisCandidate extends CandidateEdit {
   confidence: number;
   time_defaulted?: boolean;
   suggested_due_at?: string | null;
+  approved_task_id?: string | null;
 }
 export interface SourcePeriod {
   // Additive site label; older responses describe Saramin and omit this field.
@@ -43,6 +48,7 @@ export interface Analysis {
   candidates: AnalysisCandidate[];
   warnings: string[];
   approved_deadline_ids: string[];
+  approved_task_ids?: string[];
   error_message: string | null;
   created_at: string;
   updated_at: string;
