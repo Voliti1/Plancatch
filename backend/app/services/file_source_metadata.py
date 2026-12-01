@@ -15,6 +15,28 @@ from app.services.company_directory import match_registered_company
 from app.services.source_images import file_hash, read_file
 
 HEADING = re.compile(r"^(?:\[[^\]]{1,20}\]\s*)?20\d{2}(?:\s*년(?:도)?)?\s+.{0,150}(?:채용|모집|공모|공채)(?:\s|$)")
+HEADING_YEAR = re.compile(r"20\d{2}(?:\s*년(?:도)?)?(?:\s+|(?=[상하]반기)).{0,160}(?:채용|모집|공고|안내|접수|공모|일정)")
+HEADING_KEYWORD = re.compile(r"채용|모집|공고|인턴|공채")
+
+
+def document_heading(lines: list[str]) -> str | None:
+    """Use the same notice heading for candidates and stored source metadata."""
+    from app.services.deadline_dates import DOCUMENT_HEADING_YEAR, PDF_DATE
+
+    eligible = [line for line in lines[:15] if not (
+        re.match(r"^(?:회사명|기업명|기관명|채용\s*기관명|채용기업|주관기관)\s*[:：]", line)
+        or re.search(r"(?:합니다|바랍니다|드립니다|입니다)\.?$", line)
+        or (re.search(r"접수|제출|마감|기한", line) and PDF_DATE.search(line))
+        or re.fullmatch(r"(?:지원서|응시원서|원서|서류)?\s*(?:접수|제출)(?:\s*(?:기간|마감|기한))?", line)
+    )]
+    for pattern in (DOCUMENT_HEADING_YEAR, HEADING_YEAR, HEADING_KEYWORD):
+        for index, line in enumerate(eligible):
+            if pattern.search(line) and (pattern is not HEADING_KEYWORD or len(line) <= 100):
+                subtitle = eligible[index + 1] if index + 1 < len(eligible) else ""
+                if re.fullmatch(r"\([^)]{1,100}\)\s*공고", subtitle):
+                    line += " " + subtitle
+                return line[:220]
+    return None
 EMPLOYER = re.compile(
     r"^(?:(?:\(재\)|\(사\)|\(주\)|㈜)\s*)?"
     r"((?:[A-Z]{2,8}\s*)?[^\W\d_][\w&.-]{1,29})\s+"
@@ -93,8 +115,8 @@ def filename_label(filename: str | None, fallback: str) -> str:
 
 def file_summary(transcript: str, candidate_title: str | None = None) -> tuple[str | None, str | None]:
     lines = [line for raw in transcript.splitlines() if (line := " ".join(raw.split()))]
-    header = lines[:8]
-    title = None
+    header = lines[:15]
+    title = document_heading(header)
     companies = []
     for index, line in enumerate(header):
         if title is None and HEADING.search(line):
@@ -105,8 +127,7 @@ def file_summary(transcript: str, candidate_title: str | None = None) -> tuple[s
         match = ISSUER.match(line) or INTRODUCTION.match(line) or EMPLOYER.match(heading)
         if match and is_valid_company_value(match[1]):
             companies.append(normalize_company_spacing(match[1]))
-        elif (inst := HEADER_INSTITUTION.search(line)) and inst[1] not in {"한국수자원공사"}:
-            # Avoid parent-company mention overriding subsidiary notices.
+        elif (inst := HEADER_INSTITUTION.search(line)) and not re.search(r"자회사|모회사|계열사", line):
             companies.append(inst[1])
     labelled = []
     corporate_names = []
