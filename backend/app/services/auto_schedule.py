@@ -5,6 +5,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
+from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy import delete, exists, or_, select
@@ -36,6 +37,7 @@ class PlanningState:
     incomplete: bool
     digest: str
     replacements: list[ScheduledEvent]
+    fixed_replacements: list[Task]
     parents: dict[uuid.UUID, list[uuid.UUID]]
     finishes: dict[uuid.UUID, datetime]
     successor_starts: dict[uuid.UUID, dict[uuid.UUID, datetime]]
@@ -72,6 +74,40 @@ def selected_tasks(db, owner, ids):
             404, "선택한 할 일을 찾을 수 없습니다. 목록을 다시 확인해 주세요."
         )
     return tasks
+
+
+def planning_minutes(task):
+    if task.schedule_type == "fixed":
+        if not task.earliest_start or not task.latest_end:
+            return None
+        seconds = (utc(task.latest_end) - utc(task.earliest_start)).total_seconds()
+        return int(seconds // 60) if seconds > 0 and seconds % 60 == 0 else None
+    return task.estimated_minutes
+
+
+def replan_reason(task, events):
+    if task.is_completed:
+        return "완료한 할 일은 시간을 다시 정할 수 없어요."
+    if task.recurrence or task.series_id:
+        return "반복 일정은 일정 상세에서 회차 또는 반복 시간을 수정해 주세요."
+    if task.schedule_type == "fixed" and (
+        not task.earliest_start or not task.latest_end or utc(task.earliest_start) <= now()
+    ):
+        return "이미 시작했거나 저장된 시작·종료 시간을 확인할 수 없는 일정이에요."
+    if any(not replaceable(event) for event in events):
+        return "이미 시작했거나 별도 Google 내보내기로 보호된 시간이 있어요. 일정 상세에서 확인해 주세요."
+    if task.schedule_type != "fixed" and not events:
+        return "아직 저장한 시간이 없어요. ‘시간 미정 할 일’에서 추천받아 주세요."
+    if not planning_minutes(task):
+        return "소요시간을 설정하거나 시작·종료 시간을 분 단위로 확인해 주세요."
+    return None
+
+
+def replacement_blocks(state):
+    return [*state.replacements, *[
+        SimpleNamespace(id=t.id, task_id=t.id, start_at=t.earliest_start, end_at=t.latest_end)
+        for t in state.fixed_replacements
+    ]]
 
 
 def merge(intervals):
@@ -200,6 +236,7 @@ def local_state(db, owner, request):
     )
     originals = []
     replacement_rows = []
+    fixed_replacements = []
     replacement_incomplete = False
     if request.replace_existing:
         originals = list(
@@ -218,16 +255,11 @@ def local_state(db, owner, request):
         if not replacement_incomplete:
             for task in tasks:
                 rows = [e for e in originals if e.task_id == task.id]
-                if (
-                    task.schedule_type == "flexible"
-                    and not task.recurrence
-                    and not task.series_id
-                    and not task.is_completed
-                    and task.estimated_minutes
-                    and rows
-                    and all(replaceable(e) for e in rows)
-                ):
-                    replacement_rows.extend(rows)
+                if replan_reason(task, rows) is None:
+                    if rows:
+                        replacement_rows.extend(rows)
+                    elif task.schedule_type == "fixed":
+                        fixed_replacements.append(task)
     replacement_ids = {e.id for e in replacement_rows}
     placed = exists().where(
         ScheduledEvent.task_id == Task.id, ScheduledEvent.user_id == owner
@@ -238,6 +270,7 @@ def local_state(db, owner, request):
             .where(
                 Task.user_id == owner,
                 Task.schedule_type == "fixed",
+                Task.id.not_in([t.id for t in fixed_replacements]),
                 Task.earliest_start.is_not(None),
                 Task.latest_end.is_not(None),
                 Task.latest_end > Task.earliest_start,
@@ -290,14 +323,14 @@ def local_state(db, owner, request):
         deadline = deadlines.get(task.deadline_id)
         limit = min(
             request.end_at,
-            utc(task.latest_end) if task.latest_end else request.end_at,
+            utc(task.latest_end) if task.latest_end and not (request.replace_existing and task.schedule_type == "fixed") else request.end_at,
             utc(deadline.safe_due_at or deadline.due_at)
             if deadline
             else request.end_at,
         )
         begin = max(
             request.start_at,
-            utc(task.earliest_start) if task.earliest_start else request.start_at,
+            utc(task.earliest_start) if task.earliest_start and not (request.replace_existing and task.schedule_type == "fixed") else request.start_at,
         )
         limits[task.id] = (begin, limit)
         sources.append(
@@ -306,6 +339,8 @@ def local_state(db, owner, request):
                 "updated_at": stamp(task.updated_at),
                 "title": task.title,
                 "type": task.schedule_type,
+                "stored_start": stamp(task.earliest_start),
+                "stored_end": stamp(task.latest_end),
                 "recurrence": task.recurrence,
                 "series": str(task.series_id),
                 "completed": task.is_completed,
@@ -370,7 +405,7 @@ def local_state(db, owner, request):
     return PlanningState(
         tasks=tasks, deadlines=deadlines, placed=placed_ids, limits=limits, busy=merge(busy),
         incomplete=incomplete, digest=digest, replacements=replacement_rows, parents=parents,
-        finishes=finishes, successor_starts=successor_starts,
+        finishes=finishes, successor_starts=successor_starts, fixed_replacements=fixed_replacements,
     )
 
 
@@ -428,7 +463,7 @@ def preview(db, owner, request):
         details={},
         expires_at=moment + timedelta(minutes=15),
     )
-    replacing = {e.task_id for e in state.replacements}
+    replacing = {e.task_id for e in replacement_blocks(state)}
     moving = replacing
     while True:
         blocks, skipped, summaries = propose_blocks(plan.id, request, state, free, replacing, moving)
@@ -457,7 +492,7 @@ def preview(db, owner, request):
                     "end_at": stamp(e.end_at),
                 }
                 for e in sorted(
-                    state.replacements, key=lambda e: (utc(e.start_at), str(e.id))
+                    replacement_blocks(state), key=lambda e: (utc(e.start_at), str(e.id))
                 )
             ],
         )
@@ -485,11 +520,11 @@ def preview(db, owner, request):
 def propose_blocks(plan_id, request, state, free, replacing, moving):
     blocks, skipped, summaries = [], [], []
     finishes = state.finishes.copy()
-    retained = {e.id: e for e in state.replacements}
+    retained = {e.id: e for e in replacement_blocks(state)}
     ordered = dependencies.order(state.tasks, state.parents, lambda t: (state.latest_finish(t.id, moving), -t.priority, str(t.id)))
     for task in ordered:
         reason = None
-        if task.schedule_type != "flexible" or task.recurrence or task.series_id:
+        if (task.schedule_type != "flexible" and not (request.replace_existing and task.schedule_type == "fixed")) or task.recurrence or task.series_id:
             reason = "시간이 정해지지 않은 유동 작업만 자동 배치할 수 있습니다."
         elif task.is_completed:
             reason = "이미 완료한 할 일입니다."
@@ -499,7 +534,7 @@ def propose_blocks(plan_id, request, state, free, replacing, moving):
             )
         elif task.id in state.placed and not request.replace_existing:
             reason = "이미 확정된 배치가 있는 할 일입니다."
-        elif not task.estimated_minutes:
+        elif not planning_minutes(task):
             reason = "소요시간을 입력해 주세요."
         elif task.deadline_id and task.deadline_id not in state.deadlines:
             reason = "연결된 마감일을 확인해 주세요."
@@ -513,7 +548,7 @@ def propose_blocks(plan_id, request, state, free, replacing, moving):
             {
                 "id": str(task.id),
                 "title": task.title,
-                "minutes": task.estimated_minutes,
+                "minutes": planning_minutes(task),
                 "priority": task.priority,
                 "limit": stamp(end),
                 "uses_safety_deadline": bool(
@@ -523,7 +558,7 @@ def propose_blocks(plan_id, request, state, free, replacing, moving):
             }
         )
         proposed = []
-        remaining = task.estimated_minutes or 0
+        remaining = planning_minutes(task) or 0
         if not reason:
             # Until each task has a complete replacement, retain other tasks'
             # old slots. An unplaceable task never loses its original times.
@@ -545,8 +580,10 @@ def propose_blocks(plan_id, request, state, free, replacing, moving):
                 at = rounded + timedelta(minutes=(-rounded.minute) % 5)
                 finish = min(right, end)
                 while at < finish and remaining:
+                    if task.schedule_type == "fixed" and int((finish - at).total_seconds() // 60) < remaining:
+                        break
                     minutes = min(
-                        request.chunk_minutes,
+                        remaining if task.schedule_type == "fixed" else request.chunk_minutes,
                         remaining,
                         int((finish - at).total_seconds() // 60),
                     )
@@ -651,7 +688,7 @@ def approve(db, owner, identity, payload):
     busy = list(state.busy)
     busy.extend(
         (utc(e.start_at), utc(e.end_at))
-        for e in state.replacements
+        for e in replacement_blocks(state)
         if str(e.task_id) not in selected
     )
     windows = working_windows(request, availability.read(db, owner) if request.use_saved_availability else None)
@@ -706,17 +743,26 @@ def approve(db, owner, identity, payload):
             if b["task_id"] == task_id
         )
         if (
-            total != by_id[task_id].estimated_minutes * 60
+            total != planning_minutes(by_id[task_id]) * 60
             or (by_id[task_id].id in state.placed and not request.replace_existing)
             or (
                 request.replace_existing
-                and by_id[task_id].id not in {e.task_id for e in state.replacements}
+                and by_id[task_id].id not in {e.task_id for e in replacement_blocks(state)}
             )
         ):
             raise HTTPException(
                 409,
                 "소요시간이나 배치 상태가 달라졌습니다. 새로 미리보기를 만들어 주세요.",
             )
+    for task_id in selected:
+        task = by_id[task_id]
+        if task.schedule_type == "fixed":
+            blocks = [b for b in saved if b["task_id"] == task_id]
+            if len(blocks) != 1:
+                raise HTTPException(422, "시간이 정해진 일정은 나누지 않고 한 번에 옮겨 주세요.")
+            task.estimated_minutes = planning_minutes(task)
+            task.earliest_start = datetime.fromisoformat(blocks[0]["start_at"])
+            task.latest_end = datetime.fromisoformat(blocks[0]["end_at"])
     for event in state.replacements:
         if str(event.task_id) in selected:
             if not replaceable(event):
