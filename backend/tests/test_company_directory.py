@@ -100,3 +100,41 @@ def test_parse_dart_corpcode_zip_and_load_extra_directory(tmp_path):
         assert matched == "플랜캐치반도체"
     finally:
         company_directory.clear_directory_cache()
+
+
+def test_real_world_pdf_traps_and_public_institution_headings():
+    hrdk_pages = [(
+        "< 한국산업인력공단 2026년 하반기 일반직 신규직원 채용공고 >\n"
+        "지원서 접수 마감: 2026. 8. 13. 15:00"
+    )]
+    hrdk_review = pdf_analysis.extract_review(hrdk_pages)
+    assert file_summary(hrdk_review.transcript, hrdk_review.deadlines[0].title)[1] == "한국산업인력공단"
+
+    kwater_pages = [(
+        "2025년 하반기 신입사원 채용 공고\n"
+        "케이워터기술은 한국수자원공사 자회사로서\n"
+        "지원서 접수 마감: 2025. 12. 05. 16:00\n"
+        "회사명\n"
+        "(기준) 회사명을 A회사, ○○공사 등이 아닌 직접적으로 언급한 경우"
+    )]
+    kwater_review = pdf_analysis.extract_review(kwater_pages)
+    assert file_summary(kwater_review.transcript)[1] == "케이워터기술"
+    assert pdf_analysis.extract_company(kwater_pages[0].splitlines())[0] == "케이워터기술"
+
+    jeju_pages = [(
+        "제주콘텐츠진흥원 공고 제 2026 – 114 호\n"
+        "2026년 제2회 제주특별자치도 공공기관 직원 통합채용\n"
+        "(제주콘텐츠진흥원 제3차 직원 채용) 공고\n"
+        "재단법인 제주콘텐츠진흥원장\n"
+        "기관명 구분 예정분야 예정 주요업무\n"
+        "접수기간: 2026. 06. 20. ~ 2026. 06. 30. 18:00"
+    )]
+    jeju_review = pdf_analysis.extract_review(jeju_pages)
+    assert file_summary(jeju_review.transcript)[1] == "제주콘텐츠진흥원"
+    assert pdf_analysis.extract_company(jeju_pages[0].splitlines())[0] == "제주콘텐츠진흥원"
+
+    kepco_enc_lines = [
+        "한국전력기술 2026년도 상반기 체험형 인턴 채용공고",
+        "접수 마감: 2026. 04. 10. 18:00",
+    ]
+    assert pdf_analysis.extract_company(kepco_enc_lines)[0] == "한국전력기술"

@@ -39,6 +39,25 @@ CORPORATE_NAME = re.compile(
     r"|[가-힣A-Za-z0-9·&.-]{2,30}(?:연구원|기술원|진흥원|정보원)"
     r")$"
 )
+CORPORATE_TITLE_SUFFIX = re.compile(r"(?:원장|사장|이사장|대표이사|청장|시장|군수|구청장)$")
+HEADER_INSTITUTION = re.compile(
+    r"(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9·&-]{2,25}(?:공단|공사|재단|연구원|기술원|진흥원|정보원|평가원))(?![가-힣A-Za-z0-9장])"
+)
+INVALID_COMPANY_PREFIX = re.compile(
+    r"^(?:\(기준\)|기준|구분|예정|채용|모집|선발|분야|직무|직렬|인원|내용|비고|마감|접수|지원|https?:|없음|해당)"
+)
+INVALID_COMPANY_MARKER = re.compile(
+    r"(?:경우|합니다|바랍니다|드립니다|입니다|언급|기재|작성|예정분야|주요업무|직무내용|○)"
+)
+
+
+def is_valid_company_value(value: str) -> bool:
+    cleaned = " ".join(value.split())
+    if not cleaned or len(cleaned) > 40 or len(cleaned.split()) > 5:
+        return False
+    if INVALID_COMPANY_PREFIX.match(cleaned) or INVALID_COMPANY_MARKER.search(cleaned):
+        return False
+    return not CORPORATE_TITLE_SUFFIX.search(cleaned)
 
 
 def filename_label(filename: str | None, fallback: str) -> str:
@@ -61,14 +80,22 @@ def file_summary(transcript: str, candidate_title: str | None = None) -> tuple[s
         match = ISSUER.match(line) or INTRODUCTION.match(line) or EMPLOYER.match(heading)
         if match:
             companies.append(match[1])
+        elif (inst := HEADER_INSTITUTION.search(line)) and inst[1] not in {"한국수자원공사"}:
+            # Avoid parent-company mention overriding subsidiary notices.
+            companies.append(inst[1])
     labelled = []
     corporate_names = []
     for index, line in enumerate(lines):
         if match := COMPANY_LABEL.match(line):
             value = match[1] or match[2] or (lines[index + 1] if index + 1 < len(lines) else "")
-            if value and len(value) <= 80 and not re.match(r"마감|접수|지원|https?:", value):
+            if value and is_valid_company_value(value):
                 labelled.append(value)
-        if len(line) <= 80 and CORPORATE_NAME.fullmatch(line) and not re.search(r"모집|공고|마감|[<>]", line):
+        if (
+            len(line) <= 80
+            and CORPORATE_NAME.fullmatch(line)
+            and not re.search(r"모집|공고|마감|[<>]", line)
+            and not CORPORATE_TITLE_SUFFIX.search(line)
+        ):
             corporate_names.append(line)
     unique = {normalize(value): value for value in labelled or corporate_names or companies}
     company = next(iter(unique.values())) if len(unique) == 1 else None

@@ -25,6 +25,13 @@ from app.services.deadline_dates import (
     pdf_closing_choice,
     pdf_document_year,
 )
+from app.services.file_source_metadata import (
+    EMPLOYER,
+    HEADER_INSTITUTION,
+    INTRODUCTION,
+    ISSUER,
+    is_valid_company_value,
+)
 
 LOCAL_MODEL = "pdf:local-v1"
 SCAN_CONSENT_REQUIRED = "pdf_scan_consent_required"
@@ -153,8 +160,19 @@ def extract_heading(header: list[str]) -> str:
 
 
 def extract_company(lines: list[str]) -> tuple[str | None, str | None]:
+    for line in lines:
+        if match := COMPANY_LABEL.match(line):
+            value = match.group(1).strip()
+            if is_valid_company_value(value):
+                return value, line
+    for line in lines[:15]:
+        heading = re.sub(r"^(?:20\d{2}(?:\s*년(?:도)?)?\s*)?(?:[상하]반기\s*)?", "", line)
+        if match := ISSUER.match(line) or INTRODUCTION.match(line) or EMPLOYER.match(heading):
+            return match.group(1), line
+        if inst := HEADER_INSTITUTION.search(line):
+            return inst.group(1), line
     for index, line in enumerate(lines):
-        match = COMPANY_LABEL.match(line) or COMPANY_LABEL_SPACE.match(line)
+        match = COMPANY_LABEL_SPACE.match(line)
         if match:
             value = match.group(1).strip()
             source_line = line
@@ -163,7 +181,7 @@ def extract_company(lines: list[str]) -> tuple[str | None, str | None]:
             source_line = f"{line} {value}"
         else:
             continue
-        if value and len(value) <= 60 and not re.match(r"마감|접수|지원|https?:|없음|해당", value):
+        if is_valid_company_value(value):
             return value, source_line
     for line in lines:
         for pattern in (CORP_PREFIX, CORP_SUFFIX):
