@@ -75,3 +75,19 @@ def test_short_evidence_uses_its_immediately_adjacent_clock_only():
     assert choice["evidence_text"] == evidence + " 18:00"
     context = evidence + "까지 제출하세요. 근무시간 09:00~17:00"
     assert closing_choice(evidence, context)["due_at"] == "2026-11-09T23:59:00+09:00"
+
+
+def test_apostrophe_two_digit_year_range_fills_closing_year():
+    evidence = "‘26. 03. 31.(화) ~ 04. 12.(일) 23:59까지"
+    choice = closing_choice(evidence, "서류접수 기간: " + evidence)
+    assert choice["due_at"] == "2026-04-12T23:59:00+09:00"
+    assert choice["evidence_text"] == evidence
+
+    no_clock = "‘26. 03. 31.(화) ~ 04. 12.(일)"
+    extended = closing_choice(no_clock, no_clock + " 23:59까지")
+    assert extended["due_at"] == "2026-04-12T23:59:00+09:00"
+    assert extended["evidence_text"] == no_clock + " 23:59"
+
+    assert closing_choice("'26. 03. 31.(화)", "모집공고 기간: '26. 03. 31.(화)")["due_at"] == "2026-03-31T23:59:00+09:00"
+    assert closing_choice("`26. 03. 31.(화) ~ 04. 12.(일) 18:00까지")["due_at"] == "2026-04-12T18:00:00+09:00"
+    assert closing_choice("‘26. 03. 31.(수) ~ 04. 12.(일) 23:59까지")["due_at"] is None
