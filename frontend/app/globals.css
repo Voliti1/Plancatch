@@ -1730,6 +1730,55 @@ textarea {
   height: 9px;
   border-radius: 50%;
 }
+.priority-badge {
+  justify-self: start;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.priority-badge.priority-1,
+.priority-badge.priority-2 {
+  color: var(--muted);
+  background: var(--white);
+}
+.priority-badge.priority-3 {
+  color: var(--ink);
+  background: var(--white);
+}
+.priority-badge.priority-4 {
+  color: #c2410c;
+  background: #ffedd5;
+  border-color: #fdba74;
+}
+.priority-badge.priority-5 {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+[data-theme="dark"] .priority-badge.priority-4 {
+  color: #fdba74;
+  background: #7c2d12;
+  border-color: #9a3412;
+}
+[data-theme="dark"] .priority-badge.priority-5 {
+  color: #fecaca;
+  background: #7f1d1d;
+  border-color: #991b1b;
+}
+.task-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
 .dday {
   justify-self: start;
   width: fit-content;

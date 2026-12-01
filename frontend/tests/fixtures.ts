@@ -324,7 +324,16 @@ export async function mockApi(
       );
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 50);
-      return route.fulfill({ json: filtered.slice(offset, offset + limit) });
+      const sort = url.searchParams.get("sort");
+      const ordered =
+        sort === "priority"
+          ? [...filtered].sort(
+              (a, b) =>
+                Number(a.is_completed) - Number(b.is_completed) ||
+                (b.priority ?? 3) - (a.priority ?? 3),
+            )
+          : filtered;
+      return route.fulfill({ json: ordered.slice(offset, offset + limit) });
     }
     if (path.startsWith("/api/tasks/")) {
       const id = path.slice("/api/tasks/".length);

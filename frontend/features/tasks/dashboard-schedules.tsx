@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import { localInput } from "@/lib/date/time-zones";
 import { CategoryBadge } from "@/components/category-badge";
+import { PriorityBadge } from "@/components/priority-badge";
 import Link from "next/link";
 import { Empty, ErrorNotice, Loading } from "@/components/feedback";
 import { useResource } from "@/lib/api/use-resource";
@@ -51,6 +52,7 @@ export function DashboardSchedules() {
       rank(a) - rank(b) ||
       Date.parse(a.placement?.start_at ?? a.earliest_start ?? a.created_at) -
         Date.parse(b.placement?.start_at ?? b.earliest_start ?? b.created_at) ||
+      b.priority - a.priority ||
       a.title.localeCompare(b.title, "ko")
     );
   });
@@ -92,6 +94,9 @@ export function DashboardSchedules() {
                 <div className="dashboard-schedule-summary">
                   <strong>{task.title}</strong>
                   <CategoryBadge value={task.category} />
+                  {task.priority >= 4 && (
+                    <PriorityBadge value={task.priority} />
+                  )}
                   <span className="small muted">
                     <TaskTimes task={task} />
                     {task.placement && task.placement.block_count > 1
