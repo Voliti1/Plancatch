@@ -788,3 +788,47 @@ def test_file_summary_recognizes_research_institute_company_names(text, expected
 
     _, company = file_summary(text)
     assert company == expected_company
+
+
+def test_image_review_apostrophe_two_digit_year_range_populates_due_at(monkeypatch):
+    from app.schemas.analysis import AnalysisResponse
+    from app.services.deadline_dates import (
+        UNRESOLVED_FILE_CANDIDATE,
+        UNRESOLVED_FILE_TIME,
+    )
+
+    headers = auth()
+    source = upload(headers)
+    evidence = "‘26. 03. 31.(화) ~ 04. 12.(일) 23:59까지"
+    mock_provider(monkeypatch, {
+        "transcript": "Amkor 채용연계 프로그램\n서류접수\n기간: " + evidence,
+        "deadlines": [{
+            "title": "서류접수",
+            "due_at": None,
+            "description": "Amkor 채용연계 프로그램 서류접수 마감",
+            "evidence_text": evidence,
+            "confidence": 1.0,
+        }],
+        "warnings": [],
+    })
+    route = "/api/sources/" + source["id"] + "/ai-analyses"
+    started = client.post(route, headers=headers, json={"input_hash": source["image_sha256"], "allow_external_ai": True})
+    assert started.status_code == 202
+    analysis = client.get("/api/ai-analyses/" + started.json()["id"], headers=headers).json()
+    assert analysis["status"] == "ready"
+    assert analysis["candidates"][0]["due_at"] == "2026-04-12T23:59:00+09:00"
+    assert UNRESOLVED_FILE_TIME not in analysis["warnings"]
+    assert UNRESOLVED_FILE_CANDIDATE not in analysis["warnings"]
+
+    response = AnalysisResponse.model_validate({
+        **analysis,
+        "model": "image:test-model",
+        "warnings": [UNRESOLVED_FILE_TIME, UNRESOLVED_FILE_CANDIDATE],
+        "candidates": [{
+            **analysis["candidates"][0],
+            "due_at": None,
+            "suggested_due_at": "2026-04-12T23:59:00+09:00",
+        }],
+    })
+    assert UNRESOLVED_FILE_TIME not in response.warnings
+    assert UNRESOLVED_FILE_CANDIDATE not in response.warnings
