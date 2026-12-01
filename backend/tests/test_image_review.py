@@ -698,3 +698,44 @@ def test_transparent_background_and_exif_orientation_preserve_readable_pixels():
     Image.new("RGB", (8, 4), "white").save(raw, format="JPEG", exif=exif)
     with Image.open(io.BytesIO(source_images.normalize_image(raw.getvalue()))) as decoded:
         assert decoded.size == (4, 8) and not decoded.getexif()
+
+
+def test_pdf_consented_external_ai_extracts_organization_even_with_readable_text(monkeypatch):
+    headers = auth()
+    pdf = picture("PDF")
+    monkeypatch.setattr(pdf_analysis, "read_pdf_pages", lambda data: ["읽을 수 있는 본문 텍스트\n지원서 접수: 2026.12.10"])
+    calls = []
+
+    def respond(payload, model):
+        calls.append(model)
+        value = {
+            "transcript": (
+                "2026년 4분기 연구원 채용 공고\n"
+                "채용 기관명: 한국테스트연구원\n"
+                "지원서 접수 마감: 2026.12.10 18:00"
+            )
+        }
+        return {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(value)}]}}]}
+
+    monkeypatch.setattr(pdf_analysis, "provider_request", respond)
+    source = client.post("/api/sources/pdfs", headers=headers, files={"file": ("notice.pdf", pdf)}).json()
+    route = "/api/sources/" + source["id"] + "/ai-analyses"
+    started = client.post(route, headers=headers, json={"input_hash": source["pdf_sha256"], "allow_external_ai": True})
+    assert started.status_code == 202
+    analysis = client.get("/api/ai-analyses/" + started.json()["id"], headers=headers).json()
+    assert analysis["status"] == "ready" and analysis["model"] == "pdf:ocr:test-model"
+    assert calls == ["test-model"]
+    persisted = client.get("/api/sources/" + source["id"], headers=headers).json()
+    assert persisted["file_metadata"]["company_name"] == "한국테스트연구원"
+
+
+@pytest.mark.parametrize(("text", "expected_company"), [
+    ("구미전자정보기술원 공고 2026-351호(2026-248호 재공고)\n구미전자정보기술원 3차 계약직 직원 채용공고", "구미전자정보기술원"),
+    ("(재)차세대융합기술연구원\n차세대융합기술연구원 직원 채용 공고 (공고번호: 제2026-15호)", "(재)차세대융합기술연구원"),
+    ("차세대융합기술연구원 직원 채용 공고 (공고번호: 제2026-15호)", "차세대융합기술연구원"),
+])
+def test_file_summary_recognizes_research_institute_company_names(text, expected_company):
+    from app.services.file_source_metadata import file_summary
+
+    _, company = file_summary(text)
+    assert company == expected_company
