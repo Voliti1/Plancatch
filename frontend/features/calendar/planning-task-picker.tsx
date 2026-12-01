@@ -3,6 +3,7 @@ import { useScheduleTime } from "@/features/settings/time-zone";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Empty, ErrorNotice, Loading } from "@/components/feedback";
+import { PriorityBadge } from "@/components/priority-badge";
 import { api, errorMessage } from "@/lib/api/client";
 import { useResource } from "@/lib/api/use-resource";
 import { toSeoulInput } from "@/lib/date/seoul";
@@ -79,6 +80,7 @@ export function PlanningTaskPicker({
 }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [lastData, setLastData] = useState<Page | null>(null);
   const [extra, setExtra] = useState<{
     base: Page;
     entries: PlanningTask[];
@@ -96,13 +98,17 @@ export function PlanningTaskPicker({
   const tasks = useResource(
     useCallback(
       (signal: AbortSignal) =>
-        loadPlanningTasks(replaceExisting, signal, query),
+        loadPlanningTasks(replaceExisting, signal, query).then((data) => {
+          setLastData(data);
+          return data;
+        }),
       [query, replaceExisting],
     ),
   );
-  const current = extra?.base === tasks.data ? extra : null;
+  const activeData = tasks.data ?? lastData;
+  const current = extra?.base === activeData ? extra : null;
   const rows = new Map(
-    [...(tasks.data?.entries ?? []), ...(current?.entries ?? [])].map(
+    [...(activeData?.entries ?? []), ...(current?.entries ?? [])].map(
       (task) => [task.id, task],
     ),
   );
@@ -110,6 +116,7 @@ export function PlanningTaskPicker({
   const sorted = [...rows.values()].sort(
     (a, b) =>
       sortTime(a) - sortTime(b) ||
+      b.priority - a.priority ||
       korean.compare(a.title, b.title) ||
       a.id.localeCompare(b.id),
   );
@@ -123,11 +130,15 @@ export function PlanningTaskPicker({
     if (group) group.push(task);
     else groups.set(day, [task]);
   });
-  const visible = search.trim() === query;
-  const hasMore = current?.has_more ?? tasks.data?.has_more;
+  const initialLoading = tasks.loading && !lastData;
+  const searching =
+    !initialLoading &&
+    !tasks.error &&
+    (tasks.loading || search.trim() !== query);
+  const hasMore = current?.has_more ?? activeData?.has_more;
 
   async function nextPage() {
-    const base = tasks.data;
+    const base = activeData;
     if (!base || more.current) return;
     const controller = new AbortController();
     const offset = current?.offset ?? base.next_offset ?? 100;
@@ -166,7 +177,7 @@ export function PlanningTaskPicker({
         <input
           type="search"
           autoComplete="off"
-          placeholder="할 일 제목을 입력하세요"
+          placeholder="할 일 또는 마감일 제목을 입력하세요"
           value={search}
           maxLength={255}
           onChange={(event) => {
@@ -176,18 +187,33 @@ export function PlanningTaskPicker({
             setError("");
             setSearch(event.target.value);
           }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              more.current?.abort();
+              more.current = null;
+              setBusy(false);
+              setError("");
+              setQuery(search.trim());
+            }
+          }}
         />
       </label>
       <section
         className="planning-picker-list"
         aria-label="시간을 정할 할 일 목록"
       >
-        {tasks.loading || !visible ? (
+        {initialLoading ? (
           <Loading />
         ) : tasks.error ? (
           <ErrorNotice message={tasks.error} retry={tasks.reload} />
         ) : rows.size ? (
           <>
+            {searching && (
+              <p className="small muted planning-search-status" role="status">
+                검색 중…
+              </p>
+            )}
             {[...groups].map(([day, items]) => (
               <div key={day} className="planning-picker-group">
                 <h3>{day ? dayLabel(day) : "날짜 미정"}</h3>
@@ -217,7 +243,10 @@ export function PlanningTaskPicker({
                             }
                           />
                           <span>
-                            <strong>{task.title}</strong>
+                            <span className="planning-task-title-row">
+                              <strong>{task.title}</strong>
+                              <PriorityBadge value={task.priority} />
+                            </span>
                             <TaskTiming task={task} />
                             {replaceExisting &&
                               task.schedule_type === "fixed" &&
@@ -267,11 +296,7 @@ export function PlanningTaskPicker({
             }
           >
             {query ? (
-              replaceExisting ? (
-                "저장한 시간이 있는 할 일의 제목을 확인해 주세요."
-              ) : (
-                "다른 제목으로 검색해 보세요."
-              )
+              "시간 미정 할 일은 '시간 미정 할 일' 탭에서, 이미 배치된 일정은 '저장한 시간 다시 정하기' 탭에서 검색할 수 있어요."
             ) : replaceExisting ? (
               "시간이 저장된 할 일이 없어요. 직접 시간을 정한 할 일과 추천으로 저장한 할 일이 이 목록에 표시돼요."
             ) : (

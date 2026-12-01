@@ -3,7 +3,7 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -71,6 +71,7 @@ def list_tasks(
     offset: Annotated[int, Query(ge=0)] = 0,
     category: Category | None = None,
     dashboard: bool = False,
+    sort: Literal["default", "recent", "priority"] = "default",
 ) -> list[TaskResponse]:
     response.headers["Cache-Control"] = "no-store"
     summary = placement_summary(current_user.id)
@@ -90,7 +91,12 @@ def list_tasks(
         start = func.coalesce(summary.c.start_at, Task.earliest_start)
         statement = statement.order_by(case(
             (and_(Task.is_completed.is_(False), start >= today, start < today + timedelta(days=1)), 0),
-            (Task.is_completed.is_(False), 1), else_=2), start.asc().nulls_last())
+            (Task.is_completed.is_(False), 1), else_=2), start.asc().nulls_last(), Task.priority.desc())
+    elif sort == "priority":
+        statement = statement.order_by(
+            case((Task.is_completed.is_(False), 0), else_=1),
+            Task.priority.desc(),
+        )
     rows = db.execute(statement.order_by(Task.created_at.desc(), Task.id).limit(limit).offset(offset))
     return [
         TaskResponse.model_validate(task).model_copy(update={"placement": placement(start, end, count)})

@@ -446,3 +446,42 @@ test("deadline option error blocks submit and retries without losing task input"
   await page.getByText("상세 정보", { exact: true }).click();
   await expect(page.getByText("연결된 마감일이 없어요.")).toBeVisible();
 });
+
+test("task list and detail render Korean priority badges and support sorting by priority", async ({
+  page,
+}) => {
+  await seed(page, [
+    { ...seedTask, id: "t-low", title: "낮은 작업", priority: 2 },
+    { ...seedTask, id: "t-high", title: "높은 작업", priority: 4 },
+    { ...seedTask, id: "t-top", title: "매우 높은 작업", priority: 5 },
+    {
+      ...seedTask,
+      id: "t-done",
+      title: "완료된 최고 작업",
+      priority: 5,
+      is_completed: true,
+      completed_at: "2026-09-30T01:00:00Z",
+    },
+  ]);
+  await login(page);
+  await page.goto("/tasks");
+  await expect(page.locator(".task-rows .priority-badge")).toHaveText([
+    "낮음",
+    "높음",
+    "매우 높음",
+    "매우 높음",
+  ]);
+  await page.getByLabel("정렬 기준", { exact: true }).selectOption("priority");
+  await expect(page.locator(".task-rows .task-title")).toHaveText([
+    "매우 높은 작업",
+    "높은 작업",
+    "낮은 작업",
+    "완료된 최고 작업",
+  ]);
+  await page.getByRole("link", { name: "매우 높은 작업", exact: true }).click();
+  await expect(page.locator(".detail-badges .priority-badge")).toHaveText("매우 높음");
+  await page.getByText("상세 정보", { exact: true }).click();
+  await expect(page.locator(".schedule-extra-details .priority-badge")).toHaveText(
+    "매우 높음",
+  );
+});

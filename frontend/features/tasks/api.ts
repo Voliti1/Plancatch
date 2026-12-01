@@ -46,6 +46,8 @@ export const tasksApi = {
       query.set("is_completed", String(filters.is_completed));
     if (filters.schedule_type)
       query.set("schedule_type", filters.schedule_type);
+    if (filters.sort && filters.sort !== "default")
+      query.set("sort", filters.sort);
     return api<Task[]>(`/api/tasks?${query}`);
   },
   get: async (id: string) => {
