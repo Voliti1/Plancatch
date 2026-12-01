@@ -11,6 +11,10 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.schemas.analysis import FileProposal, FileResult
 from app.services.ai_analysis import AIError, configured_model, provider_request
+from app.services.company_directory import (
+    company_matches_heading,
+    match_registered_company,
+)
 from app.services.deadline_dates import (
     DATE,
     DEFAULT_TIME_NOTICE,
@@ -166,14 +170,13 @@ def extract_company(lines: list[str]) -> tuple[str | None, str | None]:
             match = pattern.search(line)
             if match and not CORP_NOISE.search(match.group(1)):
                 return match.group(0).strip(), line
-    return None, None
+    return match_registered_company(lines)
 
 
 def compose_heading(heading: str, company: str | None) -> str:
     if not company:
         return heading[:220]
-    core = re.sub(r"(?:\(주\)|㈜|주식회사|\s+)", "", company)
-    if company in heading or (len(core) >= 2 and core in heading.replace(" ", "")):
+    if company_matches_heading(company, heading):
         return heading[:220]
     if heading:
         return f"{company} {heading}"[:220]

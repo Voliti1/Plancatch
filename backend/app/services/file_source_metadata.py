@@ -11,6 +11,7 @@ from app.models.analysis import Analysis
 from app.models.source import Source
 from app.models.user import User
 from app.schemas.analysis import FileResult
+from app.services.company_directory import match_registered_company
 from app.services.source_images import file_hash, read_file
 
 HEADING = re.compile(r"^(?:\[[^\]]{1,20}\]\s*)?20\d{2}(?:\s*년(?:도)?)?\s+.{0,150}(?:채용|모집|공모|공채)(?:\s|$)")
@@ -70,9 +71,12 @@ def file_summary(transcript: str, candidate_title: str | None = None) -> tuple[s
         if len(line) <= 80 and CORPORATE_NAME.fullmatch(line) and not re.search(r"모집|공고|마감|[<>]", line):
             corporate_names.append(line)
     unique = {normalize(value): value for value in labelled or corporate_names or companies}
+    company = next(iter(unique.values())) if len(unique) == 1 else None
+    if company is None and not unique:
+        company, _ = match_registered_company(lines)
     if not title and candidate_title and candidate_title not in {"접수 마감", "지원서 접수 마감", "원서접수"}:
         title = candidate_title
-    return title[:255] if title else None, next(iter(unique.values())) if len(unique) == 1 else None
+    return title[:255] if title else None, company
 
 
 def analyze_metadata(result: FileResult, *, title_entered: bool) -> dict:

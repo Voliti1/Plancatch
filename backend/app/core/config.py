@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     google_calendar_redirect_uri: str | None = None
     google_calendar_token_key: SecretStr | None = None
+    opendart_api_key: SecretStr | None = None
+    company_directory_path: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

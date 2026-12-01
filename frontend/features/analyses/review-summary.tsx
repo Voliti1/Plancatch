@@ -39,12 +39,22 @@ export function ReviewSummary({ analysis }: { analysis: Analysis }) {
       : null;
   const {
     title: documentTitle,
-    company,
+    company: parsedCompany,
     companyFromCandidate,
   } = useMemo(
     () => extractedSummary(analysis.input_text, pdf, companyTitle ?? undefined),
     [analysis.input_text, pdf, companyTitle],
   );
+  const isFileAnalysis = pdf || analysis.model.startsWith("image:");
+  const metadataCompany =
+    isFileAnalysis &&
+    parsedCompany === "자료 내용에서 회사명을 확인하지 못했어요." &&
+    source.data?.file_metadata?.company_name &&
+    (analysis.status !== "failed" ||
+      source.data.extracted_text === analysis.input_text)
+      ? source.data.file_metadata.company_name
+      : null;
+  const company = metadataCompany ?? parsedCompany;
   const url = publicPageUrl(source.data?.original_url);
   return (
     <section className="card analysis-summary" aria-label="자료 정보 요약">

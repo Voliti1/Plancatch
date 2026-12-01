@@ -187,3 +187,43 @@ test("unsafe source link is never rendered", async ({ page }) => {
     page.getByRole("link", { name: "자료 페이지 열기 ↗" }),
   ).toHaveCount(0);
 });
+
+test("image analysis falls back to source file_metadata company_name when transcript omits label", async ({
+  page,
+}) => {
+  const imageSource = {
+    ...source,
+    source_type: "image",
+    title: "Amkor 채용연계 프로그램",
+    original_url: null,
+    extracted_text: "[ Amkor 채용연계 프로그램 선발 과정 ]\n서류접수: ‘26. 03. 31.(화) ~ 04. 12.(일) 23:59까지",
+    file_metadata: {
+      document_title: "Amkor 채용연계 프로그램",
+      company_name: "앰코테크놀로지코리아",
+      deadlines: ["2026-04-12T14:59:00Z"],
+    },
+  };
+  const imageAnalysis = {
+    ...analysis,
+    model: "image:test-model",
+    input_text: imageSource.extracted_text,
+    warnings: [],
+    candidates: [
+      {
+        ...analysis.candidates[0],
+        title: "서류접수",
+        due_at: "2026-04-12T23:59:00+09:00",
+        evidence_text: "‘26. 03. 31.(화) ~ 04. 12.(일) 23:59까지",
+      },
+    ],
+  };
+  await mockAnalyses(page, [imageAnalysis], imageSource);
+  await page.route("**/test-api/api/sources/*/image", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await login(page);
+  await page.goto("/analyses/analysis-1");
+  await expect(
+    page.getByRole("region", { name: "자료 정보 요약" }),
+  ).toContainText("앰코테크놀로지코리아");
+});
