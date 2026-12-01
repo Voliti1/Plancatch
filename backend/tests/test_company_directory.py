@@ -138,3 +138,36 @@ def test_real_world_pdf_traps_and_public_institution_headings():
         "접수 마감: 2026. 04. 10. 18:00",
     ]
     assert pdf_analysis.extract_company(kepco_enc_lines)[0] == "한국전력기술"
+
+
+def test_private_company_modifiers_and_spaced_corp_notices():
+    shinyoung_pages = [(
+        "2026년 하반기 대졸 신입사원 채용\n"
+        "(주식운용, 채권운용, 지원부문)\n"
+        "1. 회사소개\n"
+        "1996년 창립 이래 가치투자 철학을 일관되게 지켜온 대한민국 가치투자의 명가 신영자산운용에서 다음과\n"
+        "같이 신입직원을 모집하고자 합니다.\n"
+        "지원서 접수마감: 2026년 11월 8일까지"
+    )]
+    shinyoung_review = pdf_analysis.extract_review(shinyoung_pages)
+    assert shinyoung_review.deadlines[0].title == "신영자산운용 2026년 하반기 대졸 신입사원 채용"
+    assert file_summary(shinyoung_review.transcript, shinyoung_review.deadlines[0].title)[1] == "신영자산운용"
+
+    sejong_pages = [(
+        "농업회사법인 세종로컬푸드(주) 공고 제2025-062호 m 응시 자격 요건\n"
+        "구분 주요 내용\n"
+        "세종로컬푸드 (주) 2025년 제 6회 직원채용 공고 - 해외여행 및 건강상 결격 사유가 없는 자\n"
+        "세종로컬푸드(주)에서 근무할 직원을 아래와 같이 모집 하오니\n"
+        "접수기간: 2026. 1. 2.(금) ~ 2026. 1. 10(토)"
+    )]
+    sejong_review = pdf_analysis.extract_review(sejong_pages)
+    assert file_summary(sejong_review.transcript)[1] == "세종로컬푸드(주)"
+    assert pdf_analysis.extract_company(sejong_pages[0].splitlines())[0] == "세종로컬푸드(주)"
+
+    # Late-page guest speaker "변화 ㈜한반도" must not override top-level Amkor match.
+    atk_lines = [
+        "[ Amkor 채용연계 프로그램 ]",
+        *["기타 안내" for _ in range(20)],
+        "05. 22.· 반도체 패키지 기술의 변화 ㈜한반도",
+    ]
+    assert pdf_analysis.extract_company(atk_lines)[0] == "앰코테크놀로지코리아"

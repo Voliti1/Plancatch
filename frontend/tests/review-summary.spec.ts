@@ -227,3 +227,41 @@ test("image analysis falls back to source file_metadata company_name when transc
     page.getByRole("region", { name: "자료 정보 요약" }),
   ).toContainText("앰코테크놀로지코리아");
 });
+
+test("pdf review ignores non-company modifier like 대졸 and uses file_metadata company_name", async ({
+  page,
+}) => {
+  const pdfSource = {
+    ...source,
+    source_type: "pdf",
+    title: "2026년 하반기 대졸 신입사원 채용",
+    original_url: null,
+    extracted_text:
+      "2026년 하반기 대졸 신입사원 채용\n지원서 접수마감: 2026년 11월 8일까지",
+    file_metadata: {
+      document_title: "2026년 하반기 대졸 신입사원 채용",
+      company_name: "신영자산운용",
+      deadlines: ["2026-11-08T14:59:00Z"],
+    },
+  };
+  const pdfAnalysis = {
+    ...analysis,
+    model: "pdf:local-v1",
+    input_text: pdfSource.extracted_text,
+    warnings: [],
+    candidates: [
+      {
+        ...analysis.candidates[0],
+        title: "신영자산운용 2026년 하반기 대졸 신입사원 채용",
+        due_at: "2026-11-08T23:59:00+09:00",
+        evidence_text: "2026년 11월 8일까지",
+      },
+    ],
+  };
+  await mockAnalyses(page, [pdfAnalysis], pdfSource);
+  await login(page);
+  await page.goto("/analyses/analysis-1");
+  const summary = page.getByRole("region", { name: "자료 정보 요약" });
+  await expect(summary).toContainText("신영자산운용");
+  await expect(summary.locator("dd").nth(1)).not.toHaveText(/^대졸/);
+});

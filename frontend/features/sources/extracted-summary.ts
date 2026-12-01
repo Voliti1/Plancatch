@@ -1,11 +1,48 @@
+const NON_COMPANY_HEADING_TOKENS = new Set([
+  "대졸",
+  "고졸",
+  "전문대졸",
+  "학사",
+  "석사",
+  "박사",
+  "일반직",
+  "정규직",
+  "계약직",
+  "기간제",
+  "무기계약직",
+  "전문계약직",
+  "위촉직",
+  "체험형",
+  "채용형",
+  "전환형",
+  "신규",
+  "수시",
+  "공개",
+  "정기",
+  "장애인",
+  "보훈",
+  "지역인재",
+  "청년",
+  "글로벌",
+  "상반기",
+  "하반기",
+  "신입",
+  "경력",
+  "인턴",
+  "직원",
+]);
+
 function recruitmentHeadingCompany(line: string) {
   const heading = line.replace(
     /^(?:20\d{2}(?:\s*년(?:도)?)?\s*)?(?:[상하]반기\s*)?/,
     "",
   );
-  return heading.match(
+  const candidate = heading.match(
     /^((?:[A-Z]{2,8}\s*)?[\p{L}][\p{L}\p{N}&.-]{1,29})\s+(?:신입(?:사원)?|경력(?:사원)?|인턴)\s+(?:공개\s*)?(?:채용|공채)(?:\s|$)/u,
   )?.[1];
+  return candidate && !NON_COMPANY_HEADING_TOKENS.has(candidate.trim())
+    ? candidate
+    : undefined;
 }
 
 export function extractedSummary(
