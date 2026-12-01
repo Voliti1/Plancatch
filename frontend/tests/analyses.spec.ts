@@ -447,3 +447,76 @@ test("missing dates, blank titles and 422 validation keep review input", async (
   ).toBeChecked();
   expect(state.deadlines).toHaveLength(0);
 });
+
+test("structured event candidate shows start/end times, duration notice, and approves into task", async ({
+  page,
+}) => {
+  const eventSource = {
+    ...aiSource,
+    id: "event-source",
+    title: "시험 안내",
+    original_text:
+      "11월 23일(월) 시험 안내\n- 시험 날짜: 11월 23일(월)\n- 시험 시간: 오전 9시\n- 시험 시간: 60분 (1시간)",
+    extracted_text:
+      "11월 23일(월) 시험 안내\n- 시험 날짜: 11월 23일(월)\n- 시험 시간: 오전 9시\n- 시험 시간: 60분 (1시간)",
+  };
+  const eventAnalysis = {
+    ...structuredClone(readyAnalysis),
+    id: "event-analysis-1",
+    source_id: eventSource.id,
+    input_text: eventSource.extracted_text,
+    warnings: [],
+    approved_deadline_ids: [],
+    approved_task_ids: [],
+    candidates: [
+      {
+        id: "event-candidate-1",
+        title: "시험 안내",
+        due_at: "2026-11-23T09:00:00+09:00",
+        description: null,
+        evidence_text:
+          "- 시험 날짜: 11월 23일(월)\n- 시험 시간: 오전 9시\n- 시험 시간: 60분 (1시간)",
+        confidence: 0.9,
+        selected: true,
+        entry_kind: "event" as const,
+        start_at: "2026-11-23T09:00:00+09:00",
+        end_at: "2026-11-23T10:00:00+09:00",
+        duration_minutes: 60,
+      },
+    ],
+  };
+  const state = await mockAnalyses(page, [eventAnalysis], eventSource);
+  await login(page);
+  await page.goto("/analyses/event-analysis-1");
+  await expect(
+    page.getByRole("heading", { name: "찾은 일정", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("찾은 일정 1 시작 시간 (한국 시간)", { exact: true }),
+  ).toHaveValue("2026-11-23T09:00");
+  await expect(
+    page.getByLabel("찾은 일정 1 종료 시간 (한국 시간)", { exact: true }),
+  ).toHaveValue("2026-11-23T10:00");
+  await expect(
+    page.getByText("진행 시간 60분 기준으로 종료 시간을 자동으로 계산했어요."),
+  ).toBeVisible();
+
+  await page
+    .getByLabel("찾은 일정 1 종료 시간 (한국 시간)", { exact: true })
+    .fill("2026-11-23T10:30");
+  const patchReq = page.waitForRequest((req) => req.method() === "PATCH");
+  await page
+    .getByRole("button", { name: "선택한 1개 일정 등록", exact: true })
+    .click();
+  const patchBody = (await patchReq).postDataJSON();
+  expect(patchBody.candidates[0].entry_kind).toBe("event");
+  expect(patchBody.candidates[0].duration_minutes).toBe(90);
+
+  await expect(
+    page.getByRole("heading", { name: "일정 등록 완료", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "생성된 일정 1 보기 →", exact: true }),
+  ).toHaveAttribute("href", "/tasks/approved-task-1");
+  expect(state.deadlines).toHaveLength(0);
+});

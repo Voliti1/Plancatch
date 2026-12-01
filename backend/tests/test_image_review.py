@@ -700,6 +700,55 @@ def test_transparent_background_and_exif_orientation_preserve_readable_pixels():
         assert decoded.size == (4, 8) and not decoded.getexif()
 
 
+def test_pdf_extract_review_handles_prefixed_company_heading_and_company_labels():
+    bracketed = pdf_analysis.extract_review([
+        "[회사명] 2026 신입 채용\n지원서 접수 마감: 11.15 18:00"
+    ])
+    assert bracketed.deadlines[0].title == "[회사명] 2026 신입 채용"
+    assert bracketed.deadlines[0].due_at.isoformat() == "2026-11-15T18:00:00+09:00"
+
+    labeled = pdf_analysis.extract_review([
+        "하반기 신입사원 모집\n기업명: (주)플랜캐치\n지원서 접수 마감: 2026.12.20 17:00"
+    ])
+    assert labeled.deadlines[0].title == "(주)플랜캐치 하반기 신입사원 모집"
+
+    without_title = pdf_analysis.extract_review([
+        "상세 직무 안내\n기업명: (주)플랜캐치\n지원서 접수 마감: 2026.12.20 17:00"
+    ])
+    assert without_title.deadlines[0].title == "(주)플랜캐치 지원서 접수 마감"
+
+    corp_in_body = pdf_analysis.extract_review([
+        "2026년 하반기 신입 채용 공고\n주관 안내 플랜캐치 주식회사\n지원서 접수 마감: 2026.12.20 17:00"
+    ])
+    assert corp_in_body.deadlines[0].title == "플랜캐치 주식회사 2026년 하반기 신입 채용 공고"
+
+    already_in_heading = pdf_analysis.extract_review([
+        "2026년 하반기 ㈜반도체테크 신입 채용 공고\n기업명: ㈜반도체테크\n지원서 접수 마감: 2026.12.20 17:00"
+    ])
+    assert already_in_heading.deadlines[0].title == "2026년 하반기 ㈜반도체테크 신입 채용 공고"
+
+
+def test_pdf_read_scan_prompt_requests_top_logo_and_banner_organization(monkeypatch):
+    captured = {}
+
+    def fake_provider(payload, model):
+        captured["payload"] = payload
+        return {
+            "candidates": [{
+                "finishReason": "STOP",
+                "content": {"parts": [{"text": json.dumps({"transcript": "플랜캐치 2026 공고"})}]},
+            }]
+        }
+
+    monkeypatch.setattr(pdf_analysis, "provider_request", fake_provider)
+    transcript = pdf_analysis.read_scan(b"%PDF-1.4\n", "test-model")
+    assert transcript == "플랜캐치 2026 공고"
+    system_prompt = captured["payload"]["systemInstruction"]["parts"][0]["text"]
+    user_prompt = captured["payload"]["contents"][0]["parts"][0]["text"]
+    assert "logos or banner images" in system_prompt
+    assert "로고·배너 이미지" in user_prompt
+
+
 def test_pdf_consented_external_ai_extracts_organization_even_with_readable_text(monkeypatch):
     headers = auth()
     pdf = picture("PDF")
@@ -739,3 +788,47 @@ def test_file_summary_recognizes_research_institute_company_names(text, expected
 
     _, company = file_summary(text)
     assert company == expected_company
+
+
+def test_image_review_apostrophe_two_digit_year_range_populates_due_at(monkeypatch):
+    from app.schemas.analysis import AnalysisResponse
+    from app.services.deadline_dates import (
+        UNRESOLVED_FILE_CANDIDATE,
+        UNRESOLVED_FILE_TIME,
+    )
+
+    headers = auth()
+    source = upload(headers)
+    evidence = "‘26. 03. 31.(화) ~ 04. 12.(일) 23:59까지"
+    mock_provider(monkeypatch, {
+        "transcript": "Amkor 채용연계 프로그램\n서류접수\n기간: " + evidence,
+        "deadlines": [{
+            "title": "서류접수",
+            "due_at": None,
+            "description": "Amkor 채용연계 프로그램 서류접수 마감",
+            "evidence_text": evidence,
+            "confidence": 1.0,
+        }],
+        "warnings": [],
+    })
+    route = "/api/sources/" + source["id"] + "/ai-analyses"
+    started = client.post(route, headers=headers, json={"input_hash": source["image_sha256"], "allow_external_ai": True})
+    assert started.status_code == 202
+    analysis = client.get("/api/ai-analyses/" + started.json()["id"], headers=headers).json()
+    assert analysis["status"] == "ready"
+    assert analysis["candidates"][0]["due_at"] == "2026-04-12T23:59:00+09:00"
+    assert UNRESOLVED_FILE_TIME not in analysis["warnings"]
+    assert UNRESOLVED_FILE_CANDIDATE not in analysis["warnings"]
+
+    response = AnalysisResponse.model_validate({
+        **analysis,
+        "model": "image:test-model",
+        "warnings": [UNRESOLVED_FILE_TIME, UNRESOLVED_FILE_CANDIDATE],
+        "candidates": [{
+            **analysis["candidates"][0],
+            "due_at": None,
+            "suggested_due_at": "2026-04-12T23:59:00+09:00",
+        }],
+    })
+    assert UNRESOLVED_FILE_TIME not in response.warnings
+    assert UNRESOLVED_FILE_CANDIDATE not in response.warnings

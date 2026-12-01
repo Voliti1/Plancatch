@@ -105,3 +105,36 @@ def test_tasks_require_authentication():
     assert client.post("/api/tasks", json={"title": "Task"}).status_code == 401
     assert client.patch(path, json={"title": "Task"}).status_code == 401
     assert client.delete(path).status_code == 401
+
+
+def test_task_list_sort_by_priority_and_dashboard_tie_breaker():
+    from datetime import UTC, datetime, timedelta
+
+    auth = headers()
+    now = datetime.now(UTC)
+    low = client.post("/api/tasks", headers=auth, json={"title": "낮은 일", "priority": 1}).json()
+    high = client.post("/api/tasks", headers=auth, json={"title": "높은 일", "priority": 5}).json()
+    mid = client.post("/api/tasks", headers=auth, json={"title": "보통 일", "priority": 3}).json()
+    done_top = client.post("/api/tasks", headers=auth, json={
+        "title": "완료 최고", "priority": 5, "is_completed": True,
+    }).json()
+
+    recent = client.get("/api/tasks?sort=default", headers=auth).json()
+    assert {row["id"] for row in recent} == {done_top["id"], mid["id"], high["id"], low["id"]}
+
+    by_priority = client.get("/api/tasks?sort=priority", headers=auth).json()
+    assert [row["id"] for row in by_priority] == [high["id"], mid["id"], low["id"], done_top["id"]]
+
+    assert client.get("/api/tasks?sort=invalid", headers=auth).status_code == 422
+
+    # Dashboard keeps today's tasks first and orders same-window tasks by priority descending
+    t_low = client.post("/api/tasks", headers=auth, json={
+        "title": "오늘 낮음", "priority": 2, "schedule_type": "fixed",
+        "earliest_start": now.isoformat(), "latest_end": (now + timedelta(minutes=30)).isoformat(),
+    }).json()
+    t_high = client.post("/api/tasks", headers=auth, json={
+        "title": "오늘 높음", "priority": 5, "schedule_type": "fixed",
+        "earliest_start": now.isoformat(), "latest_end": (now + timedelta(minutes=30)).isoformat(),
+    }).json()
+    dashboard = client.get("/api/tasks?dashboard=true", headers=auth).json()
+    assert [row["id"] for row in dashboard[:2]] == [t_high["id"], t_low["id"]]

@@ -25,6 +25,10 @@ class Proposal(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     evidence_text: str = Field(min_length=1, max_length=2000)
     confidence: float = Field(ge=0, le=1)
+    entry_kind: Literal["deadline", "event"] = "deadline"
+    start_at: AwareDatetime | None = None
+    end_at: AwareDatetime | None = None
+    duration_minutes: int | None = Field(default=None, gt=0, le=1440)
 
     @field_validator("title", "evidence_text")
     @classmethod
@@ -85,6 +89,7 @@ class Candidate(FileProposal):
     time_defaulted: bool = False
     suggested_due_at: AwareDatetime | None = None
     safety_buffer_minutes: int | None = Field(default=None, strict=True, gt=0, le=2147483647)
+    approved_task_id: uuid.UUID | None = None
 
 
 class CandidateEdit(BaseModel):
@@ -95,11 +100,17 @@ class CandidateEdit(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     selected: bool
     safety_buffer_minutes: int | None = Field(default=None, strict=True, gt=0, le=2147483647)
+    entry_kind: Literal["deadline", "event"] | None = None
+    start_at: AwareDatetime | None = None
+    end_at: AwareDatetime | None = None
+    duration_minutes: int | None = Field(default=None, strict=True, gt=0, le=1440)
 
     @model_validator(mode="after")
     def validate_safety_deadline(self) -> "CandidateEdit":
         if self.due_at is not None:
             calculate_safe_due_at(self.due_at, self.safety_buffer_minutes)
+        if self.start_at is not None and self.end_at is not None and self.end_at <= self.start_at:
+            raise ValueError("종료 시간은 시작 시간보다 뒤여야 합니다.")
         return self
 
     @field_validator("title")
@@ -205,6 +216,8 @@ class AnalysisResponse(BaseModel):
         corrected_default = False
         previous_default_mismatch = False
         for item in self.candidates:
+            if item.entry_kind == "event" and item.start_at and item.end_at:
+                continue
             position = self.input_text.find(item.evidence_text)
             context = self.input_text[max(0, position - 100):position + len(item.evidence_text) + 100]
             if self.model.startswith("html:"):
@@ -233,8 +246,11 @@ class AnalysisResponse(BaseModel):
                 item.time_defaulted = choice.get("time_defaulted", False)
                 corrected_default |= item.due_at is not None
             defaulted |= item.time_defaulted
-        resolved = bool(self.candidates) and all(item.due_at or item.suggested_due_at for item in self.candidates)
-        if is_pdf and resolved:
+        resolved = bool(self.candidates) and all(
+            (item.start_at and item.end_at) if item.entry_kind == "event" else (item.due_at or item.suggested_due_at)
+            for item in self.candidates
+        )
+        if (is_pdf or self.model.startswith("image:")) and resolved:
             self.warnings = [warning for warning in self.warnings
                              if warning not in {UNRESOLVED_FILE_TIME, UNRESOLVED_FILE_CANDIDATE}]
         self.warnings = resolved_warnings(self.warnings, defaulted, resolved)
@@ -254,6 +270,11 @@ class AnalysisResponse(BaseModel):
         from app.services.url_deadlines import review_data
         data = review_data(self.input_text)
         return [DateChoice(**item) for item in data["choices"]] if data else []
+
+    @computed_field
+    @property
+    def approved_task_ids(self) -> list[uuid.UUID]:
+        return [item.approved_task_id for item in self.candidates if item.approved_task_id is not None]
 
     @computed_field
     @property

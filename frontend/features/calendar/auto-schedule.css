@@ -224,6 +224,15 @@
 .planning-picker strong {
   overflow-wrap: anywhere;
 }
+.planning-task-title-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.planning-search-status {
+  margin: 0 0 6px;
+}
 .planning-picker small {
   display: block;
   font-weight: 400;

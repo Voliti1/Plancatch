@@ -1,5 +1,6 @@
 "use client";
 import { CategoryBadge } from "@/components/category-badge";
+import { PriorityBadge } from "@/components/priority-badge";
 import { useScheduleTime } from "@/features/settings/time-zone";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -54,12 +55,15 @@ function TaskRow({ task, onUpdated }: { task: Task; onUpdated: () => void }) {
           >
             {task.title}
           </Link>
-          <CategoryBadge value={task.category} />
+          <div className="task-row-badges">
+            <CategoryBadge value={task.category} />
+            <PriorityBadge value={task.priority} />
+          </div>
           <p className="muted small">
             {task.estimated_minutes === null
               ? "소요시간 미정"
               : `${task.estimated_minutes}분`}{" "}
-            · 우선순위 {task.priority} ·{" "}
+            ·{" "}
             {task.schedule_type === "fixed"
               ? "시간이 정해진 일정"
               : "시간 미정 할 일"}
