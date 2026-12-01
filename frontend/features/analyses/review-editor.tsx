@@ -35,6 +35,10 @@ type Draft = {
   id: string;
   title: string;
   due: string;
+  entryKind: "deadline" | "event";
+  start: string;
+  end: string;
+  durationMinutes: number | null;
   description: string;
   selected: boolean;
   safetyEnabled: boolean;
@@ -46,6 +50,10 @@ const draftOf = (candidate: AnalysisCandidate, zone: string): Draft => ({
   id: candidate.id,
   title: candidate.title,
   due: candidate.due_at ? localInput(candidate.due_at, zone) : "",
+  entryKind: candidate.entry_kind ?? "deadline",
+  start: candidate.start_at ? localInput(candidate.start_at, zone) : "",
+  end: candidate.end_at ? localInput(candidate.end_at, zone) : "",
+  durationMinutes: candidate.duration_minutes ?? null,
   description: candidate.description ?? "",
   selected: candidate.selected,
   safetyEnabled: candidate.safety_buffer_minutes != null,
@@ -53,7 +61,7 @@ const draftOf = (candidate: AnalysisCandidate, zone: string): Draft => ({
 });
 function suggestedDraftOf(candidate: AnalysisCandidate, zone: string): Draft {
   const draft = draftOf(candidate, zone);
-  if (candidate.suggested_due_at) {
+  if (candidate.suggested_due_at && draft.entryKind !== "event") {
     draft.due = localInput(candidate.suggested_due_at, zone);
     draft.chosenDue = candidate.suggested_due_at;
   }
@@ -68,6 +76,38 @@ function payloadOf(
     throw new Error(
       "제외한 항목도 제목을 입력한 뒤 검토 내용을 저장해 주세요.",
     );
+  if (draft.entryKind === "event") {
+    const startAt = !draft.start
+      ? null
+      : original.start_at && draft.start === localInput(original.start_at, zone)
+        ? original.start_at
+        : zonedInputToUtc(draft.start, zone);
+    const endAt = !draft.end
+      ? null
+      : original.end_at && draft.end === localInput(original.end_at, zone)
+        ? original.end_at
+        : zonedInputToUtc(draft.end, zone);
+    let durationMinutes = draft.durationMinutes;
+    if (startAt && endAt) {
+      const minutes = Math.round(
+        (new Date(endAt).getTime() - new Date(startAt).getTime()) / 60000,
+      );
+      if (minutes <= 0)
+        throw new Error("종료 시간은 시작 시간보다 뒤여야 합니다.");
+      durationMinutes = Math.max(1, minutes);
+    }
+    return {
+      id: draft.id,
+      title: draft.title.trim(),
+      due_at: startAt,
+      description: draft.description.trim() || null,
+      selected: draft.selected,
+      entry_kind: "event",
+      start_at: startAt,
+      end_at: endAt,
+      duration_minutes: durationMinutes,
+    };
+  }
   return {
     id: draft.id,
     title: draft.title.trim(),
@@ -158,9 +198,24 @@ export function ReviewEditor({
       analysis.candidates.map((candidate) => draftOf(candidate, zone)),
     );
   const selected = drafts.filter((item) => item.selected);
+  const validEventRange = (item: Draft) => {
+    if (!item.start || !item.end) return false;
+    try {
+      return (
+        new Date(fromLocalInput(item.end)).getTime() >
+        new Date(fromLocalInput(item.start)).getTime()
+      );
+    } catch {
+      return false;
+    }
+  };
   const canApprove =
     selected.length > 0 &&
-    selected.every((item) => item.due && item.title.trim());
+    selected.every((item) =>
+      item.entryKind === "event"
+        ? Boolean(item.title.trim() && validEventRange(item))
+        : Boolean(item.due && item.title.trim()),
+    );
   function update(index: number, fields: Partial<Draft>) {
     setDrafts((items) =>
       items.map((item, position) =>
@@ -286,9 +341,12 @@ export function ReviewEditor({
               countdownDate = null;
             }
           }
+          const isEvent = draft.entryKind === "event";
           return (
             <article className="analysis-candidate" key={draft.id}>
-              <h3>찾은 마감일 {index + 1}</h3>
+              <h3>
+                {isEvent ? `찾은 일정 ${index + 1}` : `찾은 마감일 ${index + 1}`}
+              </h3>
               <label className="checkbox">
                 <input
                   type="checkbox"
@@ -300,7 +358,9 @@ export function ReviewEditor({
                 등록할 일정에 포함 {index + 1}
               </label>
               <label htmlFor={`${formId}-${index}-title`}>
-                찾은 마감일 {index + 1} 제목
+                {isEvent
+                  ? `찾은 일정 ${index + 1} 제목`
+                  : `찾은 마감일 ${index + 1} 제목`}
               </label>
               <input
                 id={`${formId}-${index}-title`}
@@ -311,23 +371,66 @@ export function ReviewEditor({
                   update(index, { title: event.target.value })
                 }
               />
-              <label htmlFor={`${formId}-${index}-due`}>
-                찾은 마감일 {index + 1} 마감일 ({zoneLabel})
-              </label>
-              <input
-                id={`${formId}-${index}-due`}
-                type="datetime-local"
-                value={draft.due}
-                onChange={(event) =>
-                  update(index, {
-                    due: event.target.value,
-                    chosenDue: undefined,
-                    suggestionTouched: original.suggested_due_at
-                      ? true
-                      : undefined,
-                  })
-                }
-              />
+              {isEvent ? (
+                <>
+                  <label htmlFor={`${formId}-${index}-start`}>
+                    찾은 일정 {index + 1} 시작 시간 ({zoneLabel})
+                  </label>
+                  <input
+                    id={`${formId}-${index}-start`}
+                    type="datetime-local"
+                    value={draft.start}
+                    onChange={(event) =>
+                      update(index, { start: event.target.value })
+                    }
+                  />
+                  <label htmlFor={`${formId}-${index}-end`}>
+                    찾은 일정 {index + 1} 종료 시간 ({zoneLabel})
+                  </label>
+                  <input
+                    id={`${formId}-${index}-end`}
+                    type="datetime-local"
+                    value={draft.end}
+                    onChange={(event) =>
+                      update(index, { end: event.target.value })
+                    }
+                  />
+                  {original.duration_minutes != null &&
+                    draft.start &&
+                    draft.end &&
+                    validEventRange(draft) && (
+                      <p className="notice small">
+                        진행 시간 {original.duration_minutes}분 기준으로 종료
+                        시간을 자동으로 계산했어요.
+                      </p>
+                    )}
+                  {draft.start && draft.end && !validEventRange(draft) && (
+                    <p className="notice small">
+                      종료 시간은 시작 시간보다 뒤여야 해요.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label htmlFor={`${formId}-${index}-due`}>
+                    찾은 마감일 {index + 1} 마감일 ({zoneLabel})
+                  </label>
+                  <input
+                    id={`${formId}-${index}-due`}
+                    type="datetime-local"
+                    value={draft.due}
+                    onChange={(event) =>
+                      update(index, {
+                        due: event.target.value,
+                        chosenDue: undefined,
+                        suggestionTouched: original.suggested_due_at
+                          ? true
+                          : undefined,
+                      })
+                    }
+                  />
+                </>
+              )}
               {(analysis.date_choices?.length ?? 0) > 0 && (
                 <div
                   role="group"
@@ -379,40 +482,51 @@ export function ReviewEditor({
                   입력해야 등록할 수 있어요.
                 </p>
               )}
-              {original.time_defaulted && draft.due && (
+              {!isEvent && original.time_defaulted && draft.due && (
                 <p className="notice small">
                   마감 시간이 없어 오후 11시 59분으로 설정했어요. 필요하면
                   변경해 주세요.
                 </p>
               )}
-              {original.suggested_due_at && draft.due && (
+              {!isEvent && original.suggested_due_at && draft.due && (
                 <p className="notice small">
                   자료 내용에서 확인한 마감일을 입력했어요. 내용을 확인한 뒤
                   일정 등록을 눌러 주세요.
                 </p>
               )}
-              {!original.due_at && !original.suggested_due_at && !draft.due && (
-                <p className="notice small">
-                  {originalDate
-                    ? `자료 내용 마감 날짜는 ${originalDate}이에요. 마감 시각을 직접 입력하고 찾은 마감일을 포함해 주세요.`
-                    : "자료 내용에서 날짜를 확정하지 못했어요. 마감일을 직접 확인하거나 찾은 마감일을 제외해 주세요."}
-                </p>
+              {!isEvent &&
+                !original.due_at &&
+                !original.suggested_due_at &&
+                !draft.due && (
+                  <p className="notice small">
+                    {originalDate
+                      ? `자료 내용 마감 날짜는 ${originalDate}이에요. 마감 시각을 직접 입력하고 찾은 마감일을 포함해 주세요.`
+                      : "자료 내용에서 날짜를 확정하지 못했어요. 마감일을 직접 확인하거나 찾은 마감일을 제외해 주세요."}
+                  </p>
+                )}
+              {!isEvent && (
+                <RemainingPeriod
+                  dueAt={countdownDate}
+                  now={now}
+                  editing={dateChanged}
+                />
               )}
-              <RemainingPeriod
-                dueAt={countdownDate}
-                now={now}
-                editing={dateChanged}
-              />
-              <SafetyBufferSettings
-                safetyEnabled={draft.safetyEnabled}
-                safetyParts={draft.safetyParts}
-                onEnabledChange={(safetyEnabled) =>
-                  update(index, { safetyEnabled })
-                }
-                onPartsChange={(safetyParts) => update(index, { safetyParts })}
-              />
+              {!isEvent && (
+                <SafetyBufferSettings
+                  safetyEnabled={draft.safetyEnabled}
+                  safetyParts={draft.safetyParts}
+                  onEnabledChange={(safetyEnabled) =>
+                    update(index, { safetyEnabled })
+                  }
+                  onPartsChange={(safetyParts) =>
+                    update(index, { safetyParts })
+                  }
+                />
+              )}
               <label htmlFor={`${formId}-${index}-description`}>
-                찾은 마감일 {index + 1} 설명 (선택)
+                {isEvent
+                  ? `찾은 일정 ${index + 1} 설명 (선택)`
+                  : `찾은 마감일 ${index + 1} 설명 (선택)`}
               </label>
               <textarea
                 id={`${formId}-${index}-description`}
@@ -459,7 +573,11 @@ export function ReviewEditor({
               일정 등록을 누르면 수정한 내용을 함께 저장해요.
             </p>
           )}
-          {selected.some((item) => !item.due) && (
+          {selected.some((item) =>
+            item.entryKind === "event"
+              ? !item.start || !item.end
+              : !item.due,
+          ) && (
             <p className="notice small">
               등록할 항목의 날짜와 시간을 입력하거나 선택을 해제해 주세요.
             </p>
