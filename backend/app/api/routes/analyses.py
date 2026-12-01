@@ -11,6 +11,7 @@ from app.api.dependencies import CurrentUser, DatabaseSession
 from app.api.routes.sources import get_owned_source
 from app.models.analysis import Analysis
 from app.models.deadline import Deadline
+from app.models.task import Task
 from app.schemas.analysis import (
     AnalysisRequest,
     AnalysisResponse,
@@ -251,9 +252,22 @@ def review_analysis(analysis_id: uuid.UUID, payload: ReviewRequest,
     candidates = []
     for item in payload.candidates:
         changes = item.model_dump(mode="json")
-        if "safety_buffer_minutes" not in item.model_fields_set:
-            changes.pop("safety_buffer_minutes")
-        candidates.append(dict(originals[str(item.id)], **changes))
+        for optional_field in (
+            "safety_buffer_minutes", "entry_kind", "start_at", "end_at", "duration_minutes",
+        ):
+            if optional_field not in item.model_fields_set:
+                changes.pop(optional_field)
+        merged = dict(originals[str(item.id)], **changes)
+        if merged.get("entry_kind") == "event":
+            start_raw, end_raw = merged.get("start_at"), merged.get("end_at")
+            if start_raw and end_raw:
+                start_dt, end_dt = datetime.fromisoformat(start_raw), datetime.fromisoformat(end_raw)
+                if end_dt <= start_dt:
+                    raise HTTPException(422, "종료 시간은 시작 시간보다 뒤여야 합니다.")
+                merged["duration_minutes"] = max(1, int((end_dt - start_dt).total_seconds() // 60))
+            if start_raw:
+                merged["due_at"] = start_raw
+        candidates.append(merged)
     try:
         for item in candidates:
             if item["due_at"] is not None:
@@ -289,25 +303,60 @@ def create_approved_deadlines(analysis: Analysis, current_user: CurrentUser,
             or (is_file and source.extracted_text != analysis.input_text)):
         raise HTTPException(409, "Source changed; extract and analyze it again")
     selected = [item for item in analysis.candidates if item["selected"]]
-    if not selected or any(item["due_at"] is None for item in selected):
+    if not selected:
         raise HTTPException(422, "Select at least one candidate with an explicit deadline")
+    for item in selected:
+        if item.get("entry_kind") == "event":
+            if not item.get("start_at") or not item.get("end_at"):
+                raise HTTPException(422, "Select at least one candidate with explicit start and end times")
+            if datetime.fromisoformat(item["end_at"]) <= datetime.fromisoformat(item["start_at"]):
+                raise HTTPException(422, "종료 시간은 시작 시간보다 뒤여야 합니다.")
+        elif item["due_at"] is None:
+            raise HTTPException(422, "Select at least one candidate with an explicit deadline")
     try:
         for item in selected:
-            calculate_safe_due_at(datetime.fromisoformat(item["due_at"]), item.get("safety_buffer_minutes"))
+            if item.get("entry_kind") != "event":
+                calculate_safe_due_at(datetime.fromisoformat(item["due_at"]), item.get("safety_buffer_minutes"))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     ids = []
+    task_id_by_candidate: dict[str, str] = {}
     for item in selected:
-        deadline = Deadline(user_id=current_user.id, source_id=source.id,
-                            title=item["title"], due_at=datetime.fromisoformat(item["due_at"]).astimezone(UTC),
-                            description=item["description"], confidence=item["confidence"],
-                            evidence_text=item["evidence_text"], is_confirmed=True,
-                            google_reminders=reminders.model_dump(),
-                            safety_buffer_minutes=item.get("safety_buffer_minutes"))
-        db.add(deadline)
-        db.flush()
-        sync.enqueue_deadline(db, current_user.id, deadline.id)
-        ids.append(str(deadline.id))
+        if item.get("entry_kind") == "event":
+            start_dt = datetime.fromisoformat(item["start_at"]).astimezone(UTC)
+            end_dt = datetime.fromisoformat(item["end_at"]).astimezone(UTC)
+            duration = item.get("duration_minutes") or max(1, int((end_dt - start_dt).total_seconds() // 60))
+            task = Task(
+                user_id=current_user.id,
+                title=item["title"],
+                description=item["description"],
+                schedule_type="fixed",
+                earliest_start=start_dt,
+                latest_end=end_dt,
+                estimated_minutes=max(1, int(duration)),
+                google_reminders=reminders.model_dump(),
+            )
+            db.add(task)
+            db.flush()
+            sync.enqueue_task(db, current_user.id, task.id)
+            task_id_by_candidate[str(item["id"])] = str(task.id)
+        else:
+            deadline = Deadline(user_id=current_user.id, source_id=source.id,
+                                title=item["title"], due_at=datetime.fromisoformat(item["due_at"]).astimezone(UTC),
+                                description=item["description"], confidence=item["confidence"],
+                                evidence_text=item["evidence_text"], is_confirmed=True,
+                                google_reminders=reminders.model_dump(),
+                                safety_buffer_minutes=item.get("safety_buffer_minutes"))
+            db.add(deadline)
+            db.flush()
+            sync.enqueue_deadline(db, current_user.id, deadline.id)
+            ids.append(str(deadline.id))
+    if task_id_by_candidate:
+        analysis.candidates = [
+            dict(candidate, approved_task_id=task_id_by_candidate[str(candidate["id"])])
+            if str(candidate["id"]) in task_id_by_candidate else candidate
+            for candidate in analysis.candidates
+        ]
     analysis.approved_deadline_ids = ids
     analysis.status = "approved"
     db.commit()

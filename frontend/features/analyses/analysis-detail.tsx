@@ -235,34 +235,53 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
         <ReviewSummary analysis={data} />
       </div>
       {data.model.startsWith("image:") && <SourceImage id={data.source_id} />}
-      {data.status === "approved" && (
-        <section className="card analysis-approved">
-          <h2>마감일 등록 완료</h2>
-          <p>
-            선택한 찾은 마감일 {data.approved_deadline_ids.length}개를 마감일로
-            등록했어요.
-          </p>
-          <ul>
-            {data.approved_deadline_ids.map((id, index) => (
-              <li key={id}>
-                <Link
-                  className="source-detail-link"
-                  href={`/deadlines/${encodeURIComponent(id)}`}
-                >
-                  생성된 마감일 {index + 1} 보기 →
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <Link className="button secondary" href="/deadlines">
-            일정 목록 보기
-          </Link>
-          <p className="small muted">
-            구글 계정이 연결되어 있으면 등록한 마감일이 구글 캘린더에도 자동
-            반영돼요.
-          </p>
-        </section>
-      )}
+      {data.status === "approved" && (() => {
+        const deadlineIds = data.approved_deadline_ids;
+        const taskIds = data.approved_task_ids ?? [];
+        const onlyTasks = deadlineIds.length === 0 && taskIds.length > 0;
+        return (
+          <section className="card analysis-approved">
+            <h2>{onlyTasks ? "일정 등록 완료" : "마감일 등록 완료"}</h2>
+            <p>
+              {onlyTasks
+                ? `선택한 찾은 일정 ${taskIds.length}개를 캘린더 일정으로 등록했어요.`
+                : `선택한 찾은 마감일 ${deadlineIds.length}개를 마감일로 등록했어요.`}
+            </p>
+            <ul>
+              {deadlineIds.map((id, index) => (
+                <li key={id}>
+                  <Link
+                    className="source-detail-link"
+                    href={`/deadlines/${encodeURIComponent(id)}`}
+                  >
+                    생성된 마감일 {index + 1} 보기 →
+                  </Link>
+                </li>
+              ))}
+              {taskIds.map((id, index) => (
+                <li key={id}>
+                  <Link
+                    className="source-detail-link"
+                    href={`/tasks/${encodeURIComponent(id)}`}
+                  >
+                    생성된 일정 {index + 1} 보기 →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link
+              className="button secondary"
+              href={onlyTasks ? "/tasks" : "/deadlines"}
+            >
+              일정 목록 보기
+            </Link>
+            <p className="small muted">
+              구글 계정이 연결되어 있으면 등록한{" "}
+              {onlyTasks ? "일정" : "마감일"}이 구글 캘린더에도 자동 반영돼요.
+            </p>
+          </section>
+        );
+      })()}
       {data.status === "rejected" && (
         <p className="notice" role="status">
           분석 결과를 전체 거부했어요. 이 분석으로 생성된 마감일은 없어요.
@@ -312,7 +331,14 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
           </section>
         )}
         <section className="card analysis-review">
-          <h2>찾은 마감일</h2>
+          <h2>
+            {data.candidates.length > 0 &&
+            data.candidates.every((c) => c.entry_kind === "event")
+              ? "찾은 일정"
+              : data.candidates.some((c) => c.entry_kind === "event")
+                ? "찾은 마감일 · 일정"
+                : "찾은 마감일"}
+          </h2>
           <p className="small muted">
             {fromHtml
               ? "페이지에 적힌 마감일을 사용해요. 기업이 마감일을 변경할 수 있으므로 자료 내용도 확인해 주세요."
@@ -332,24 +358,35 @@ function AnalysisSession({ initial }: { initial: Analysis }) {
             />
           ) : (
             <>
-              {data.candidates.map((candidate, index) => (
-                <article className="analysis-candidate" key={candidate.id}>
-                  <h3>
-                    찾은 마감일 {index + 1} · {candidate.title}
-                  </h3>
-                  <p>
-                    {candidate.selected ? "포함" : "제외"} ·{" "}
-                    {candidate.due_at
-                      ? formatLocal(candidate.due_at)
-                      : "마감일 확인 필요"}
-                  </p>
-                  <RemainingPeriod dueAt={candidate.due_at} now={now} />
-                  {candidate.description && (
-                    <p className="analysis-text">{candidate.description}</p>
-                  )}
-                  <CandidateEvidence candidate={candidate} model={data.model} />
-                </article>
-              ))}
+              {data.candidates.map((candidate, index) => {
+                const isEvent = candidate.entry_kind === "event";
+                return (
+                  <article className="analysis-candidate" key={candidate.id}>
+                    <h3>
+                      {isEvent
+                        ? `찾은 일정 ${index + 1} · ${candidate.title}`
+                        : `찾은 마감일 ${index + 1} · ${candidate.title}`}
+                    </h3>
+                    <p>
+                      {candidate.selected ? "포함" : "제외"} ·{" "}
+                      {isEvent
+                        ? candidate.start_at && candidate.end_at
+                          ? `${formatLocal(candidate.start_at)} ~ ${formatLocal(candidate.end_at)}`
+                          : "일정 확인 필요"
+                        : candidate.due_at
+                          ? formatLocal(candidate.due_at)
+                          : "마감일 확인 필요"}
+                    </p>
+                    {!isEvent && (
+                      <RemainingPeriod dueAt={candidate.due_at} now={now} />
+                    )}
+                    {candidate.description && (
+                      <p className="analysis-text">{candidate.description}</p>
+                    )}
+                    <CandidateEvidence candidate={candidate} model={data.model} />
+                  </article>
+                );
+              })}
               {!isProcessing(data) && data.candidates.length === 0 && (
                 <p>찾은 마감일이 없어요.</p>
               )}

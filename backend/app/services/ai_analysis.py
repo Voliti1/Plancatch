@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.analysis import Analysis
 from app.models.source import Source
-from app.schemas.analysis import ProviderResult
+from app.schemas.analysis import Proposal, ProviderResult
 from app.services.deadline_dates import (
     DEFAULT_TIME_NOTICE,
     closing_choice,
@@ -28,6 +28,10 @@ from app.services.processing_recovery import ProcessingLease, finish_processing
 from app.services.saramin_period import CONFLICT as PERIOD_CONFLICT
 from app.services.saramin_period import UNRESOLVED as PERIOD_UNRESOLVED
 from app.services.saramin_period import read_period
+from app.services.structured_event_dates import (
+    evidence_tokens_in_text,
+    extract_structured_schedule,
+)
 from app.services.text_date_policy import apply_current_year, seoul_reference
 from app.services.url_deadlines import URL_MODEL, analyze_url
 
@@ -208,6 +212,8 @@ def analyze_text(text: str, model: str, reference_time: datetime | None = None) 
             "Respect any explicitly stated "
             "timezone/offset instead; never replace it with KST. Include the complete original "
             "date/time and any stated zone in exact evidence_text. Read 오전/오후 correctly. "
+            "When a date, start time, and duration or end time appear across consecutive labeled lines, "
+            "quote those exact consecutive original lines verbatim in evidence_text without merging or rewriting them. "
             + year_policy +
             "If timezone statements conflict, use null. For a complete closing date without a clock use 23:59 "
             "+09:00 as service policy and explain that default in plain Korean. "
@@ -238,8 +244,25 @@ def analyze_text(text: str, model: str, reference_time: datetime | None = None) 
         output = "".join(part.get("text", "") for part in candidate["content"]["parts"]
                          if not part.get("thought"))
         result = ProviderResult.model_validate_json(output)
+        structured = extract_structured_schedule(text, reference_time) if reference_time is not None else None
+        if structured is not None:
+            for item in result.deadlines:
+                if item.evidence_text not in text and evidence_tokens_in_text(item.evidence_text, text):
+                    item.evidence_text = structured.evidence_text
         if any(item.evidence_text not in text for item in result.deadlines):
             raise AIError("ai_evidence_not_in_source")
+        if reference_time is not None and not result.deadlines and structured is not None:
+            result.deadlines.append(Proposal(
+                title=structured.fallback_title,
+                due_at=structured.start_at,
+                description=None,
+                evidence_text=structured.evidence_text,
+                confidence=0.85,
+                entry_kind=structured.entry_kind,
+                start_at=structured.start_at if structured.entry_kind == "event" else None,
+                end_at=structured.end_at,
+                duration_minutes=structured.duration_minutes,
+            ))
         default_applied = apply_timezone_policy(result, text)
         time_defaulted = False
         for item in result.deadlines:
@@ -278,9 +301,29 @@ def analyze_text(text: str, model: str, reference_time: datetime | None = None) 
         result.warnings = resolved_warnings(result.warnings, time_defaulted and any(item.due_at for item in result.deadlines),
                                             bool(result.deadlines) and all(item.due_at for item in result.deadlines))
         if reference_time is not None:
-            time_defaulted |= apply_current_year(result, text, reference_time)
-            result.warnings = resolved_warnings(result.warnings, time_defaulted,
-                                                bool(result.deadlines) and all(item.due_at for item in result.deadlines))
+            if structured is not None and len(result.deadlines) == 1:
+                item = result.deadlines[0]
+                item.evidence_text = structured.evidence_text
+                item.due_at = structured.start_at
+                item.entry_kind = structured.entry_kind
+                if structured.entry_kind == "event":
+                    item.start_at = structured.start_at
+                    item.end_at = structured.end_at
+                    item.duration_minutes = structured.duration_minutes
+                result.warnings = [
+                    warning for warning in result.warnings
+                    if not (
+                        "연도" in warning
+                        and re.search(r"없|누락|생략|명시.{0,8}(?:않|아니)", warning)
+                        and re.search(r"올해|현재|가정|추정|적용|임의|확인", warning)
+                        and not re.search(r"충돌|다르|모순|불명확|잘못|시간대|날짜", warning)
+                    )
+                ]
+                result.warnings = resolved_warnings(result.warnings, False, True)
+            else:
+                time_defaulted |= apply_current_year(result, text, reference_time)
+                result.warnings = resolved_warnings(result.warnings, time_defaulted,
+                                                    bool(result.deadlines) and all(item.due_at for item in result.deadlines))
         return result
     except (KeyError, IndexError, TypeError, ValidationError) as exc:
         raise AIError("ai_invalid_result") from exc
@@ -320,9 +363,18 @@ def process_analysis(analysis_id: uuid.UUID, engine: Engine, run_id: uuid.UUID |
             if source_title:
                 for item in result.deadlines:
                     item.title = source_title
-            candidates = [dict(item.model_dump(mode="json"), id=str(uuid.uuid4()),
-                               selected=item.due_at is not None and DEFAULT_TIME_NOTICE not in result.warnings)
-                          for item in result.deadlines]
+            candidates = [
+                dict(
+                    item.model_dump(mode="json"),
+                    id=str(uuid.uuid4()),
+                    selected=(
+                        bool(item.start_at and item.end_at)
+                        if item.entry_kind == "event"
+                        else item.due_at is not None
+                    ) and DEFAULT_TIME_NOTICE not in result.warnings,
+                )
+                for item in result.deadlines
+            ]
             values = {"status": "ready", "candidates": candidates,
                       "warnings": result.warnings, "error_message": None}
         except AIError as exc:
