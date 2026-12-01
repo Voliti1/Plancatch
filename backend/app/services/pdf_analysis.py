@@ -18,7 +18,6 @@ from app.services.company_directory import (
 from app.services.deadline_dates import (
     DATE,
     DEFAULT_TIME_NOTICE,
-    DOCUMENT_HEADING_YEAR,
     PDF_DATE,
     RANGE,
     UNRESOLVED_FILE_CANDIDATE,
@@ -32,6 +31,7 @@ from app.services.file_source_metadata import (
     INTRO_RECRUIT,
     INTRODUCTION,
     ISSUER,
+    document_heading,
     is_valid_company_value,
     normalize_company_spacing,
 )
@@ -119,14 +119,36 @@ def deadline_evidence(lines: list[str]):
         if not label:
             continue
         date_line = line[label.end():].lstrip(" :：|")
-        if not date_line and index + 1 < len(lines):
-            date_line = lines[index + 1]
+        following = index + 1
+        if not date_line and following < len(lines):
+            date_line = lines[following]
+            following += 1
+        # A printed label may be followed by a bullet and a spaced table label.
+        date_line = re.sub(r"^[·•◦○\s]*(?:기\s*간|일\s*시)\s*[:：]\s*", "", date_line)
+        for _ in range(3):
+            if following >= len(lines):
+                break
+            next_line = lines[following]
+            # Continue only a range or a standalone clock, never another item's hours.
+            if re.search(r"[~～〜∼–—-]\s*$", date_line) and PDF_DATE.match(next_line):
+                date_line += " " + next_line
+            elif re.fullmatch(
+                r"(?:오전|오후|AM|PM)?\s*\d{1,2}\s*(?:[:：]\s*\d{2}|시(?:\s*\d{1,2}\s*분)?)"
+                r"(?:\s*(?:까지|마감))?", next_line, re.IGNORECASE,
+            ):
+                dates = list(PDF_DATE.finditer(date_line))
+                if not dates or dates[-1]["hour"]:
+                    break
+                date_line += " " + next_line
+            else:
+                break
+            following += 1
         opening = PDF_DATE.match(date_line)
         if not opening:
             continue
         tail = date_line[opening.end():]
         range_tail = tail.lstrip()
-        separator = RANGE.match(range_tail)
+        separator = re.match(r"(?:" + RANGE.pattern + r"|-)", range_tail)
         if separator:
             closing_text = range_tail[separator.end():].lstrip()
             closing = PDF_DATE.match(closing_text)
@@ -141,25 +163,7 @@ def deadline_evidence(lines: list[str]):
 
 
 def extract_heading(header: list[str]) -> str:
-    for line in header:
-        if DOCUMENT_HEADING_YEAR.match(line):
-            return line[:220]
-    for line in header:
-        if HEADING_YEAR.search(line) and not (LABEL.search(line) and PDF_DATE.search(line)):
-            return line[:220]
-    for line in header:
-        if (
-            len(line) <= 100
-            and HEADING_KEYWORD.search(line)
-            and not BODY_SENTENCE_END.search(line)
-            and not COMPANY_LABEL.match(line)
-            and not COMPANY_LABEL_SPACE.match(line)
-            and not COMPANY_LABEL_ONLY.match(line)
-            and not (LABEL.search(line) and PDF_DATE.search(line))
-            and not LABEL.fullmatch(line)
-        ):
-            return line[:220]
-    return ""
+    return document_heading(header) or ""
 
 
 def extract_company(lines: list[str]) -> tuple[str | None, str | None]:
@@ -173,6 +177,10 @@ def extract_company(lines: list[str]) -> tuple[str | None, str | None]:
         match = ISSUER.match(line) or INTRODUCTION.match(line) or EMPLOYER.match(heading)
         if match and is_valid_company_value(match.group(1)):
             return normalize_company_spacing(match.group(1)), line
+    # Prefer a notice's employer over an earlier incidental parent-company mention.
+    for line in lines[:15]:
+        if re.search(r"자회사|모회사|계열사", line):
+            continue
         if inst := HEADER_INSTITUTION.search(line):
             return inst.group(1), line
         for corp_match in INLINE_CORP.finditer(line):
@@ -221,6 +229,14 @@ def extract_review(pages: list[str], *, scan_transcript: str | None = None) -> F
     page_lines = [clean_lines(page) for page in pages]
     scan_lines = clean_lines(scan_transcript) if scan_transcript else []
     header = next((lines[:15] for lines in [scan_lines, *page_lines] if lines), [])
+    # Keep distant neighbouring columns out of titles without discarding date rows.
+    raw_lines = (scan_transcript or "\n".join(pages)).splitlines()
+    columns = {}
+    for raw in raw_lines:
+        chunks = re.split(r"[ \t]{20,}", raw.strip())
+        if len(chunks) > 1 and HEADING_KEYWORD.search(chunks[0]):
+            columns[" ".join(raw.split())] = " ".join(chunks[0].split())
+    header = [columns.get(line, line) for line in header]
     # Recruitment posters sometimes place year, employer and title on separate lines.
     if len(header) >= 3 and SEASON.fullmatch(header[0]) and re.match(r"(?:신입|경력|인턴).{0,24}채용", header[2]):
         header = [" ".join(header[:3]), *header[3:]]
@@ -251,7 +267,12 @@ def extract_review(pages: list[str], *, scan_transcript: str | None = None) -> F
     for page_number, label, quote, context in evidence:
         if quote not in transcript:
             continue
-        choice = pdf_closing_choice(quote, context, transcript, year)
+        # Normalize only a separator after the first complete date (not ISO date hyphens).
+        opening = PDF_DATE.match(quote)
+        canonical = quote
+        if opening and re.match(r"\s*-\s*", quote[opening.end():]):
+            canonical = quote[:opening.end()] + re.sub(r"^\s*-\s*", " ~ ", quote[opening.end():])
+        choice = pdf_closing_choice(canonical, context.replace(quote, canonical), transcript, year)
         if choice is None:
             continue
         due = datetime.fromisoformat(choice["due_at"]) if choice["due_at"] else None
@@ -282,11 +303,22 @@ def extract_review(pages: list[str], *, scan_transcript: str | None = None) -> F
 
 def analyze_pdf(data: bytes, *, allow_external_ai: bool = False) -> tuple[FileResult, str]:
     pages = read_pdf_pages(data)
-    if allow_external_ai:
-        model = configured_model()
-        scan = read_scan(data, model)
-        return extract_review(pages, scan_transcript=scan), f"pdf:ocr:{model}"[:100]
     result = extract_review(pages)
+    missing = [str(index) for index, page in enumerate(pages, 1) if len(page.strip()) < 8]
+    if missing:
+        result.warnings.append(
+            f"PDF {', '.join(missing)}쪽의 텍스트를 읽지 못했습니다. 원본을 확인하거나 스캔 분석을 진행해 주세요."
+        )
+    if allow_external_ai:
+        try:
+            model = configured_model()
+            scan = read_scan(data, model)
+            return extract_review(pages, scan_transcript=scan), f"pdf:ocr:{model}"[:100]
+        except AIError:
+            if not any(item.due_at for item in result.deadlines):
+                raise
+            result.warnings.append("AI 보강 분석을 완료하지 못해 PDF에서 직접 읽은 결과를 표시합니다. 원본과 비교해 주세요.")
+            return result, LOCAL_MODEL
     if pages and all(len(page.strip()) >= 8 for page in pages):
         return result, LOCAL_MODEL
     if pages and len(pages[0].strip()) >= 8 and any(item.due_at for item in result.deadlines):
