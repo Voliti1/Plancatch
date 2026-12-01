@@ -186,12 +186,10 @@ def test_ineligible_tasks_never_moved_or_listed(unsafe):
         else:
             saved.recurrence = {"frequency": "daily", "interval": 1}
         db.commit()
-    assert (
-        client.get("/api/scheduling/tasks?replace_existing=true", headers=auth).json()[
-            "entries"
-        ]
-        == []
-    )
+    listed = client.get("/api/scheduling/tasks?replace_existing=true", headers=auth).json()["entries"]
+    assert len(listed) == 1 and listed[0]["id"] == item["id"]
+    assert listed[0]["replan_disabled_reason"]
+
     plan = preview(auth, [item], replace_existing=True).json()
     assert plan["blocks"] == [] and len(events(auth)) == 1
 
@@ -274,3 +272,101 @@ def test_google_old_copies_deleted_before_new_creates_and_failed_deletion_blocks
         db.commit()
     drain(force_retry=True)
     assert len(remote) == 2 and writes[before:] == ["DELETE", "POST", "POST"]
+
+
+def direct_fixed(auth, **changes):
+    return task(auth, schedule_type="fixed", estimated_minutes=None,
+                earliest_start="2026-11-17T12:00:00+09:00",
+                latest_end="2026-11-17T14:00:00+09:00", **changes)
+
+
+def test_direct_fixed_is_listed_without_search_and_moves_as_one_block_only_on_approval():
+    auth = owner()
+    item = direct_fixed(auth, title="시간을 직접 정한 회의")
+    rows = client.get("/api/scheduling/tasks?replace_existing=true", headers=auth).json()["entries"]
+    assert [x["id"] for x in rows] == [item["id"]]
+    assert rows[0]["planning_minutes"] == 120 and rows[0]["replan_disabled_reason"] is None
+    assert client.get("/api/scheduling/tasks?replace_existing=true&q=회의", headers=auth).json()["entries"][0]["id"] == item["id"]
+    assert client.get("/api/scheduling/tasks?replace_existing=true&q=없는제목", headers=auth).json()["entries"] == []
+    assert client.get("/api/scheduling/tasks", headers=auth).json()["entries"] == []
+    plan = preview(auth, [item], replace_existing=True, chunk_minutes=30).json()
+    assert len(plan["blocks"]) == 1
+    assert plan["details"]["tasks"][0]["minutes"] == 120
+    assert plan["details"]["replaced_blocks"][0]["start_at"] == "2026-11-17T03:00:00+00:00"
+    assert events(auth) == []
+    before = client.get('/api/tasks/' + item['id'], headers=auth).json()
+    assert before['earliest_start'] == item['earliest_start']
+    result = approve(auth, plan)
+    assert result.status_code == 200, result.text
+    saved = client.get('/api/tasks/' + item['id'], headers=auth).json()
+    assert saved['schedule_type'] == 'fixed'
+    assert saved['estimated_minutes'] == 120
+    assert service.utc(datetime.fromisoformat(saved['earliest_start'])) == datetime.fromisoformat(plan['blocks'][0]['start_at'])
+    assert service.utc(datetime.fromisoformat(saved['latest_end'])) == datetime.fromisoformat(plan['blocks'][0]['end_at'])
+    assert len(events(auth)) == 1
+    assert approve(auth, plan).json()['approved_event_ids'] == result.json()['approved_event_ids']
+    assert len(events(auth)) == 1
+    again = preview(auth, [item], replace_existing=True, day_start_minutes=720).json()
+    assert len(again['blocks']) == 1
+    assert approve(auth, again).status_code == 200
+    assert len(events(auth)) == 1
+
+
+def test_fixed_duration_is_preserved_and_not_split_across_short_gaps():
+    from tests.test_auto_schedule import fixed
+    auth = owner()
+    item = direct_fixed(auth)
+    fixed(auth, start='2026-11-16T10:00:00+09:00', end='2026-11-16T11:00:00+09:00')
+    plan = preview(auth, [item], replace_existing=True, day_end_minutes=720).json()
+    assert plan['blocks'] == [] and plan['details']['unplaced']
+    assert client.get('/api/tasks/' + item['id'], headers=auth).json()['earliest_start'] == item['earliest_start']
+
+
+def test_fixed_omission_and_concurrent_time_edit_preserve_originals():
+    auth = owner()
+    a = direct_fixed(auth, title='A')
+    b = task(auth, title='B', estimated_minutes=60)
+    old_b = placed(auth, b, '2026-11-16T11:00:00+09:00', '2026-11-16T12:00:00+09:00')
+    plan = preview(auth, [a, b], replace_existing=True).json()
+    response = client.patch('/api/tasks/' + a['id'], headers=auth,
+                            json={'earliest_start':'2026-11-18T03:00:00Z','latest_end':'2026-11-18T05:00:00Z'})
+    assert response.status_code == 200
+    assert approve(auth, plan).status_code == 409
+    assert [e['id'] for e in events(auth)] == [old_b['id']]
+
+
+def test_replanning_direct_fixed_google_copy_is_replaced_without_duplicates(automatic, monkeypatch):
+    auth, _, remote, writes, _, _, rows, drain = automatic
+    monkeypatch.setattr(google_events, '_fetch', lambda *_: {'items': []})
+    item = direct_fixed(auth, title='직접 등록 Google 회의')
+    drain(force_retry=True)
+    assert len(remote) == 1
+    old = next(r for r in rows() if r.kind == 'task' and str(r.item_id) == item['id'])
+    plan = preview(auth, [item], replace_existing=True).json()
+    response = approve(auth, plan)
+    assert response.status_code == 200, response.text
+    assert len(remote) == 1
+    new = next(r for r in rows() if r.kind == 'event' and r.desired_payload)
+    before = len(writes)
+    with TestingSession() as db: sync.process_row(db, new.id)
+    assert len(writes) == before
+    drain(force_retry=True)
+    assert len(remote) == 1
+    with TestingSession() as db:
+        assert db.get(GoogleExport, old.id).deleted_at is not None
+    assert len(events(auth)) == 1
+
+
+def test_omitted_direct_fixed_slot_remains_busy_when_approving_only_other_tasks():
+    auth = owner()
+    a = task(auth, title='고정 원래 시간', schedule_type='fixed', estimated_minutes=None,
+             earliest_start='2026-11-16T10:00:00+09:00', latest_end='2026-11-16T11:00:00+09:00', priority=5)
+    b = task(auth, title='이동 후보', estimated_minutes=60, priority=1)
+    original_b = placed(auth, b, '2026-11-16T12:00:00+09:00', '2026-11-16T13:00:00+09:00')
+    plan = preview(auth, [a,b], replace_existing=True).json()
+    proposed_b = next(block for block in plan['blocks'] if block['task_id'] == b['id'])
+    assert proposed_b['start_at'] == '2026-11-16T01:00:00+00:00'
+    response = approve(auth, plan, [{key:proposed_b[key] for key in ('id','start_at','end_at')}])
+    assert response.status_code == 409
+    assert [event['id'] for event in events(auth)] == [original_b['id']]
+    assert client.get('/api/tasks/'+a['id'], headers=auth).json()['earliest_start'] == a['earliest_start']
