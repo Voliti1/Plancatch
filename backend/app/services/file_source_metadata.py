@@ -11,6 +11,7 @@ from app.models.analysis import Analysis
 from app.models.source import Source
 from app.models.user import User
 from app.schemas.analysis import FileResult
+from app.services.company_directory import match_registered_company
 from app.services.source_images import file_hash, read_file
 
 HEADING = re.compile(r"^(?:\[[^\]]{1,20}\]\s*)?20\d{2}(?:\s*년(?:도)?)?\s+.{0,150}(?:채용|모집|공모|공채)(?:\s|$)")
@@ -38,6 +39,50 @@ CORPORATE_NAME = re.compile(
     r"|[가-힣A-Za-z0-9·&.-]{2,30}(?:연구원|기술원|진흥원|정보원)"
     r")$"
 )
+CORPORATE_TITLE_SUFFIX = re.compile(r"(?:원장|사장|이사장|대표이사|청장|시장|군수|구청장)$")
+HEADER_INSTITUTION = re.compile(
+    r"(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9·&-]{2,25}(?:공단|공사|재단|연구원|기술원|진흥원|정보원|평가원))(?![가-힣A-Za-z0-9장])"
+)
+INVALID_COMPANY_PREFIX = re.compile(
+    r"^(?:\(기준\)|기준|구분|예정|채용|모집|선발|분야|직무|직렬|인원|내용|비고|마감|접수|지원|https?:|없음|해당)"
+)
+INVALID_COMPANY_MARKER = re.compile(
+    r"(?:경우|합니다|바랍니다|드립니다|입니다|언급|기재|작성|예정분야|주요업무|직무내용|○)"
+)
+NON_COMPANY_MODIFIERS = frozenset({
+    "대졸", "고졸", "전문대졸", "학사", "석사", "박사", "일반직", "정규직", "계약직",
+    "기간제", "무기계약직", "전문계약직", "위촉직", "체험형", "채용형", "전환형",
+    "신규", "수시", "공개", "정기", "장애인", "보훈", "지역인재", "청년", "글로벌",
+    "상반기", "하반기", "신입", "경력", "인턴", "직원", "당사", "본사", "저희",
+    "우리", "회사", "기관", "공단", "홈페이지", "채용홈페이지", "온라인",
+})
+INLINE_CORP = re.compile(
+    r"(?:"
+    r"(?<![가-힣A-Za-z0-9])(?:\(주\)|㈜|주식회사)\s*[가-힣A-Za-z0-9&·.-]{2,30}"
+    r"|[가-힣A-Za-z0-9&·.-]{2,30}(?:\(주\)|㈜|\s+(?:\(주\)|㈜)(?![가-힣A-Za-z0-9])|\s*주식회사)"
+    r")"
+)
+INTRO_RECRUIT = re.compile(
+    r"(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9&·-]{2,25}(?:\s*(?:\(주\)|㈜))?)에서\s+"
+    r"(?:다음과\s+같이|아래와\s+같이|근무할\s+직원을|"
+    r".{0,45}(?:인재를\s+모십니다|(?:신입|경력|신규)?(?:직원|사원|인턴)을?\s+(?:모집|채용)))"
+)
+
+
+def normalize_company_spacing(value: str) -> str:
+    return re.sub(r"\s+(\(주\)|㈜)", r"\1", " ".join(value.split()))
+
+
+def is_valid_company_value(value: str) -> bool:
+    cleaned = normalize_company_spacing(value)
+    if not cleaned or len(cleaned) > 40 or len(cleaned.split()) > 5:
+        return False
+    core = re.sub(r"(?:\(주\)|㈜|주식회사|\s+)", "", cleaned).casefold()
+    if cleaned.casefold() in NON_COMPANY_MODIFIERS or core in NON_COMPANY_MODIFIERS:
+        return False
+    if INVALID_COMPANY_PREFIX.match(cleaned) or INVALID_COMPANY_MARKER.search(cleaned):
+        return False
+    return not CORPORATE_TITLE_SUFFIX.search(cleaned)
 
 
 def filename_label(filename: str | None, fallback: str) -> str:
@@ -58,21 +103,43 @@ def file_summary(transcript: str, candidate_title: str | None = None) -> tuple[s
                 title += " " + header[index + 1]
         heading = re.sub(r"^(?:20\d{2}(?:\s*년(?:도)?)?\s*)?(?:[상하]반기\s*)?", "", line)
         match = ISSUER.match(line) or INTRODUCTION.match(line) or EMPLOYER.match(heading)
-        if match:
-            companies.append(match[1])
+        if match and is_valid_company_value(match[1]):
+            companies.append(normalize_company_spacing(match[1]))
+        elif (inst := HEADER_INSTITUTION.search(line)) and inst[1] not in {"한국수자원공사"}:
+            # Avoid parent-company mention overriding subsidiary notices.
+            companies.append(inst[1])
     labelled = []
     corporate_names = []
     for index, line in enumerate(lines):
         if match := COMPANY_LABEL.match(line):
             value = match[1] or match[2] or (lines[index + 1] if index + 1 < len(lines) else "")
-            if value and len(value) <= 80 and not re.match(r"마감|접수|지원|https?:", value):
-                labelled.append(value)
-        if len(line) <= 80 and CORPORATE_NAME.fullmatch(line) and not re.search(r"모집|공고|마감|[<>]", line):
-            corporate_names.append(line)
-    unique = {normalize(value): value for value in labelled or corporate_names or companies}
+            if value and is_valid_company_value(value):
+                labelled.append(normalize_company_spacing(value))
+        if (
+            len(line) <= 80
+            and CORPORATE_NAME.fullmatch(line)
+            and not re.search(r"모집|공고|마감|[<>]", line)
+            and not CORPORATE_TITLE_SUFFIX.search(line)
+        ):
+            corporate_names.append(normalize_company_spacing(line))
+    fallback_hits = []
+    if not (labelled or corporate_names or companies):
+        for line in lines[:20]:
+            for corp_match in INLINE_CORP.finditer(line):
+                candidate = normalize_company_spacing(corp_match.group(0))
+                if not re.search(r"모집|공고|마감|지원|채용|합격|접수|결격|기준|회사명", candidate) and is_valid_company_value(candidate):
+                    fallback_hits.append(candidate)
+        if intro_match := INTRO_RECRUIT.search(" ".join(lines[:20])):
+            candidate = normalize_company_spacing(intro_match.group(1))
+            if is_valid_company_value(candidate):
+                fallback_hits.append(candidate)
+    unique = {normalize(value): value for value in labelled or corporate_names or companies or fallback_hits}
+    company = next(iter(unique.values())) if len(unique) == 1 else None
+    if company is None and not unique:
+        company, _ = match_registered_company(lines)
     if not title and candidate_title and candidate_title not in {"접수 마감", "지원서 접수 마감", "원서접수"}:
         title = candidate_title
-    return title[:255] if title else None, next(iter(unique.values())) if len(unique) == 1 else None
+    return title[:255] if title else None, company
 
 
 def analyze_metadata(result: FileResult, *, title_entered: bool) -> dict:
@@ -89,9 +156,15 @@ def normalize(value: str) -> str:
 
 
 def metadata_key(value: dict | None) -> tuple | None:
-    if not value or not (value.get("document_title") and value.get("company_name") and value.get("dates_complete")):
+    company = value.get("company_name") if value else None
+    if not value or not (
+        value.get("document_title")
+        and isinstance(company, str)
+        and is_valid_company_value(company)
+        and value.get("dates_complete")
+    ):
         return None
-    return normalize(value["document_title"]), normalize(value["company_name"]), tuple(value["deadlines"])
+    return normalize(value["document_title"]), normalize(company), tuple(value["deadlines"])
 
 
 def lock_file_owner(db: Session, user_id) -> None:

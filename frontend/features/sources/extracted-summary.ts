@@ -1,11 +1,90 @@
+const NON_COMPANY_HEADING_TOKENS = new Set([
+  "대졸",
+  "고졸",
+  "전문대졸",
+  "학사",
+  "석사",
+  "박사",
+  "일반직",
+  "정규직",
+  "계약직",
+  "기간제",
+  "무기계약직",
+  "전문계약직",
+  "위촉직",
+  "체험형",
+  "채용형",
+  "전환형",
+  "신규",
+  "수시",
+  "공개",
+  "정기",
+  "장애인",
+  "보훈",
+  "지역인재",
+  "청년",
+  "글로벌",
+  "상반기",
+  "하반기",
+  "신입",
+  "경력",
+  "인턴",
+  "직원",
+  "당사",
+  "본사",
+  "저희",
+  "우리",
+  "회사",
+  "기관",
+  "공단",
+  "홈페이지",
+  "채용홈페이지",
+  "온라인",
+]);
+
+const INVALID_COMPANY_PREFIX =
+  /^(?:\(기준\)|기준|구분|예정|채용|모집|선발|분야|직무|직렬|인원|내용|비고|마감|접수|지원|https?:|없음|해당)/i;
+const INVALID_COMPANY_MARKER =
+  /(?:경우|합니다|바랍니다|드립니다|입니다|언급|기재|작성|예정분야|주요업무|직무내용|○)/;
+const CORPORATE_TITLE_SUFFIX = /(?:원장|사장|이사장|대표이사|청장|시장|군수|구청장)$/;
+
+export function normalizeCompanySpacing(value: string) {
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\s+(\(주\)|㈜)/g, "$1");
+}
+
+export function isValidCompanyName(value: string) {
+  const cleaned = normalizeCompanySpacing(value);
+  if (!cleaned || cleaned.length > 40 || cleaned.split(" ").length > 5) {
+    return false;
+  }
+  const core = cleaned.replace(/\(주\)|㈜|주식회사|\s+/g, "").toLowerCase();
+  if (
+    NON_COMPANY_HEADING_TOKENS.has(cleaned.toLowerCase()) ||
+    NON_COMPANY_HEADING_TOKENS.has(core)
+  ) {
+    return false;
+  }
+  if (
+    INVALID_COMPANY_PREFIX.test(cleaned) ||
+    INVALID_COMPANY_MARKER.test(cleaned)
+  ) {
+    return false;
+  }
+  return !CORPORATE_TITLE_SUFFIX.test(cleaned);
+}
+
 function recruitmentHeadingCompany(line: string) {
   const heading = line.replace(
     /^(?:20\d{2}(?:\s*년(?:도)?)?\s*)?(?:[상하]반기\s*)?/,
     "",
   );
-  return heading.match(
+  const candidate = heading.match(
     /^((?:[A-Z]{2,8}\s*)?[\p{L}][\p{L}\p{N}&.-]{1,29})\s+(?:신입(?:사원)?|경력(?:사원)?|인턴)\s+(?:공개\s*)?(?:채용|공채)(?:\s|$)/u,
   )?.[1];
+  return candidate && isValidCompanyName(candidate) ? candidate : undefined;
 }
 
 export function extractedSummary(
@@ -119,13 +198,52 @@ export function extractedSummary(
         deadlines.push(value);
     }
   }
+  const pdfInlineCompanies: string[] = [];
+  if (
+    isPdf &&
+    companies.length === 0 &&
+    corporateNames.length === 0 &&
+    pdfHeadingCompanies.length === 0
+  ) {
+    const inlineCorp =
+      /(?:^|[^가-힣A-Za-z0-9])((?:\(주\)|㈜|주식회사)\s*[가-힣A-Za-z0-9&·.-]{2,30})|([가-힣A-Za-z0-9&·.-]{2,30}(?:\(주\)|㈜|\s+(?:\(주\)|㈜)(?![가-힣A-Za-z0-9])|\s*주식회사))/g;
+    for (const line of lines.slice(0, 20)) {
+      for (const match of line.matchAll(inlineCorp)) {
+        const raw = match[1] || match[2];
+        if (!raw) continue;
+        const candidate = normalizeCompanySpacing(raw);
+        if (
+          !/(?:모집|공고|마감|지원|채용|합격|접수|결격|기준|회사명)/.test(
+            candidate,
+          ) &&
+          isValidCompanyName(candidate)
+        ) {
+          pdfInlineCompanies.push(candidate);
+        }
+      }
+    }
+    const introMatch = lines
+      .slice(0, 20)
+      .join(" ")
+      .match(
+        /(?:^|[^가-힣A-Za-z0-9])([가-힣A-Za-z0-9&·-]{2,25}(?:\s*(?:\(주\)|㈜))?)에서\s+(?:다음과\s+같이|아래와\s+같이|근무할\s+직원을|.{0,45}(?:인재를\s+모십니다|(?:신입|경력|신규)?(?:직원|사원|인턴)을?\s+(?:모집|채용)))/,
+      );
+    if (introMatch?.[1]) {
+      const candidate = normalizeCompanySpacing(introMatch[1]);
+      if (isValidCompanyName(candidate)) {
+        pdfInlineCompanies.push(candidate);
+      }
+    }
+  }
   const uniqueCompanies = [
     ...new Map(
       (companies.length
         ? companies
         : corporateNames.length
           ? corporateNames
-          : pdfHeadingCompanies
+          : pdfHeadingCompanies.length
+            ? pdfHeadingCompanies
+            : pdfInlineCompanies
       ).map((value) => [value.replace(/\(주\)|㈜|주식회사|\s/g, ""), value]),
     ).values(),
   ];

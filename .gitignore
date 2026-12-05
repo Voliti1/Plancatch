@@ -25,3 +25,6 @@ out/
 
 # Private user uploads (never publish or include in Git archives)
 private_uploads/
+
+# Generated Open DART company directory
+backend/app/data/dart_companies.json

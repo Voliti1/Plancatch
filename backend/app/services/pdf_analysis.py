@@ -11,6 +11,10 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.schemas.analysis import FileProposal, FileResult
 from app.services.ai_analysis import AIError, configured_model, provider_request
+from app.services.company_directory import (
+    company_matches_heading,
+    match_registered_company,
+)
 from app.services.deadline_dates import (
     DATE,
     DEFAULT_TIME_NOTICE,
@@ -20,6 +24,16 @@ from app.services.deadline_dates import (
     UNRESOLVED_FILE_CANDIDATE,
     pdf_closing_choice,
     pdf_document_year,
+)
+from app.services.file_source_metadata import (
+    EMPLOYER,
+    HEADER_INSTITUTION,
+    INLINE_CORP,
+    INTRO_RECRUIT,
+    INTRODUCTION,
+    ISSUER,
+    is_valid_company_value,
+    normalize_company_spacing,
 )
 
 LOCAL_MODEL = "pdf:local-v1"
@@ -46,7 +60,7 @@ COMPANY_LABEL_ONLY = re.compile(
     r"^(?:회사명|기업명|기관명|채용\s*기관명|채용\s*기업|채용기업|주관기관|주관)\s*[:：]?$"
 )
 CORP_PREFIX = re.compile(r"(?:\(주\)|㈜|주식회사)\s*([가-힣A-Za-z0-9&·.-]{2,30})")
-CORP_SUFFIX = re.compile(r"([가-힣A-Za-z0-9&·.-]{2,30})\s*(?:\(주\)|㈜|주식회사)")
+CORP_SUFFIX = re.compile(r"([가-힣A-Za-z0-9&·.-]{2,30})\s*(?:\(주\)|㈜|주식회사)(?![가-힣A-Za-z0-9])")
 CORP_NOISE = re.compile(r"모집|공고|마감|지원|채용|합격|접수")
 
 
@@ -149,31 +163,54 @@ def extract_heading(header: list[str]) -> str:
 
 
 def extract_company(lines: list[str]) -> tuple[str | None, str | None]:
+    for line in lines:
+        if match := COMPANY_LABEL.match(line):
+            value = normalize_company_spacing(match.group(1))
+            if is_valid_company_value(value):
+                return value, line
+    for line in lines[:15]:
+        heading = re.sub(r"^(?:20\d{2}(?:\s*년(?:도)?)?\s*)?(?:[상하]반기\s*)?", "", line)
+        match = ISSUER.match(line) or INTRODUCTION.match(line) or EMPLOYER.match(heading)
+        if match and is_valid_company_value(match.group(1)):
+            return normalize_company_spacing(match.group(1)), line
+        if inst := HEADER_INSTITUTION.search(line):
+            return inst.group(1), line
+        for corp_match in INLINE_CORP.finditer(line):
+            candidate = normalize_company_spacing(corp_match.group(0))
+            if not CORP_NOISE.search(candidate) and is_valid_company_value(candidate):
+                return candidate, line
+    if intro_match := INTRO_RECRUIT.search(" ".join(lines[:15])):
+        candidate = normalize_company_spacing(intro_match.group(1))
+        if is_valid_company_value(candidate):
+            source_line = next((ln for ln in lines[:15] if candidate in normalize_company_spacing(ln)), lines[0])
+            return candidate, source_line
     for index, line in enumerate(lines):
-        match = COMPANY_LABEL.match(line) or COMPANY_LABEL_SPACE.match(line)
+        match = COMPANY_LABEL_SPACE.match(line)
         if match:
-            value = match.group(1).strip()
+            value = normalize_company_spacing(match.group(1))
             source_line = line
         elif COMPANY_LABEL_ONLY.match(line) and index + 1 < len(lines):
-            value = lines[index + 1].strip()
+            value = normalize_company_spacing(lines[index + 1])
             source_line = f"{line} {value}"
         else:
             continue
-        if value and len(value) <= 60 and not re.match(r"마감|접수|지원|https?:|없음|해당", value):
+        if is_valid_company_value(value):
             return value, source_line
+    registered, registered_line = match_registered_company(lines)
+    if registered:
+        return registered, registered_line
     for line in lines:
         for pattern in (CORP_PREFIX, CORP_SUFFIX):
             match = pattern.search(line)
-            if match and not CORP_NOISE.search(match.group(1)):
-                return match.group(0).strip(), line
+            if match and not CORP_NOISE.search(match.group(1)) and is_valid_company_value(match.group(0)):
+                return normalize_company_spacing(match.group(0)), line
     return None, None
 
 
 def compose_heading(heading: str, company: str | None) -> str:
     if not company:
         return heading[:220]
-    core = re.sub(r"(?:\(주\)|㈜|주식회사|\s+)", "", company)
-    if company in heading or (len(core) >= 2 and core in heading.replace(" ", "")):
+    if company_matches_heading(company, heading):
         return heading[:220]
     if heading:
         return f"{company} {heading}"[:220]
