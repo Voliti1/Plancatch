@@ -2,7 +2,7 @@
 import { useScheduleTime } from "@/features/settings/time-zone";
 import { useId, useRef } from "react";
 import type { Source } from "@/types/api";
-import { extractedSummary } from "./extracted-summary";
+import { extractedSummary, isValidCompanyName } from "./extracted-summary";
 
 export function SourceExtractedContent({
   text,
@@ -18,6 +18,10 @@ export function SourceExtractedContent({
   const outsidePress = useRef(false);
   const titleId = useId();
   const summary = extractedSummary(text, pdf);
+  const metadataCompany =
+    fileMetadata?.company_name && isValidCompanyName(fileMetadata.company_name)
+      ? fileMetadata.company_name
+      : null;
   function outside(event: React.MouseEvent | React.PointerEvent) {
     const rect = event.currentTarget.getBoundingClientRect();
     return (
@@ -39,7 +43,7 @@ export function SourceExtractedContent({
           <dl className="extracted-summary">
             <div>
               <dt>회사명</dt>
-              <dd>{fileMetadata?.company_name || summary.company}</dd>
+              <dd>{metadataCompany || summary.company}</dd>
             </div>
             <div>
               <dt>마감일</dt>

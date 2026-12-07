@@ -66,6 +66,22 @@ class SourceResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    @model_validator(mode="after")
+    def refresh_file_company_name(self) -> "SourceResponse":
+        """Recompute missing or invalid company_name on read without mutating DB rows."""
+        if self.source_type not in {"pdf", "image"} or not self.extracted_text or self.file_metadata is None:
+            return self
+        from app.services.file_source_metadata import (
+            file_summary,
+            is_valid_company_value,
+        )
+
+        current = self.file_metadata.company_name
+        if not current or not is_valid_company_value(current):
+            _, refreshed = file_summary(self.extracted_text, self.file_metadata.document_title or self.title)
+            self.file_metadata = self.file_metadata.model_copy(update={"company_name": refreshed})
+        return self
+
     @computed_field
     @property
     def image_sha256(self) -> str | None:

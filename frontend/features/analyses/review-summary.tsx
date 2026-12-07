@@ -1,9 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useResource } from "@/lib/api/use-resource";
 import { sourcesApi } from "@/features/sources/api";
-import { extractedSummary } from "@/features/sources/extracted-summary";
+import {
+  extractedSummary,
+  isValidCompanyName,
+} from "@/features/sources/extracted-summary";
 import type { Analysis } from "@/types/analysis";
 
 function publicPageUrl(value: string | null | undefined) {
@@ -24,10 +27,19 @@ function publicPageUrl(value: string | null | undefined) {
 // Loading current source metadata must never block review or approval.
 export function ReviewSummary({ analysis }: { analysis: Analysis }) {
   const loader = useCallback(
-    () => sourcesApi.get(analysis.source_id),
+    (signal: AbortSignal) => sourcesApi.get(analysis.source_id, signal),
     [analysis.source_id],
   );
   const source = useResource(loader);
+  const { reload: reloadSource } = source;
+  const wasProcessing = useRef(analysis.status === "processing");
+  useEffect(() => {
+    const processing = analysis.status === "processing";
+    if (wasProcessing.current && !processing) {
+      reloadSource();
+    }
+    wasProcessing.current = processing;
+  }, [analysis.status, reloadSource]);
   const pdf = analysis.model.startsWith("pdf:");
   const candidateTitle =
     pdf && analysis.candidates.length === 1
@@ -46,13 +58,15 @@ export function ReviewSummary({ analysis }: { analysis: Analysis }) {
     [analysis.input_text, pdf, companyTitle],
   );
   const isFileAnalysis = pdf || analysis.model.startsWith("image:");
+  const rawMetadataCompany = source.data?.file_metadata?.company_name;
   const metadataCompany =
     isFileAnalysis &&
     parsedCompany === "자료 내용에서 회사명을 확인하지 못했어요." &&
-    source.data?.file_metadata?.company_name &&
+    rawMetadataCompany &&
+    isValidCompanyName(rawMetadataCompany) &&
     (analysis.status !== "failed" ||
-      source.data.extracted_text === analysis.input_text)
-      ? source.data.file_metadata.company_name
+      source.data?.extracted_text === analysis.input_text)
+      ? rawMetadataCompany
       : null;
   const company = metadataCompany ?? parsedCompany;
   const url = publicPageUrl(source.data?.original_url);
