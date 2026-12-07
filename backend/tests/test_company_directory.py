@@ -2,10 +2,13 @@
 
 import io
 import json
+import uuid
 import zipfile
+from datetime import datetime, timezone
 
+from app.schemas.source import SourceResponse
 from app.services import company_directory, pdf_analysis
-from app.services.file_source_metadata import file_summary
+from app.services.file_source_metadata import file_summary, metadata_key
 from scripts.sync_dart_companies import parse_dart_corpcode_zip
 
 
@@ -171,3 +174,68 @@ def test_private_company_modifiers_and_spaced_corp_notices():
         "05. 22.· 반도체 패키지 기술의 변화 ㈜한반도",
     ]
     assert pdf_analysis.extract_company(atk_lines)[0] == "앰코테크놀로지코리아"
+
+
+def test_metadata_key_and_source_response_refresh_stale_invalid_company():
+    stale_shinyoung = {
+        "document_title": "2026년 하반기 대졸 신입사원 채용",
+        "company_name": "대졸",
+        "deadlines": ["2026-11-08T14:59:00+00:00"],
+        "dates_complete": True,
+    }
+    assert metadata_key(stale_shinyoung) is None
+    assert metadata_key({**stale_shinyoung, "company_name": "신영자산운용"}) == (
+        "2026년 하반기 대졸 신입사원 채용",
+        "신영자산운용",
+        ("2026-11-08T14:59:00+00:00",),
+    )
+
+    now = datetime(2026, 12, 1, 6, 0, tzinfo=timezone.utc)
+    shinyoung_resp = SourceResponse.model_validate({
+        "id": uuid.uuid4(),
+        "source_type": "pdf",
+        "title": "2026년 하반기 대졸 신입사원 채용",
+        "original_filename": "신영자산운용_2026_하반기_신입사원_채용공고.pdf",
+        "file_metadata": stale_shinyoung,
+        "original_url": None,
+        "storage_key": None,
+        "original_text": None,
+        "extracted_text": (
+            "2026년 하반기 대졸 신입사원 채용\n"
+            + "\n".join(f"안내 {idx}" for idx in range(14))
+            + "\n신영자산운용에서 다음과 같이 신입직원을 모집하고자 합니다.\n"
+            "지원서 접수마감: 2026년 11월 8일까지"
+        ),
+        "processing_status": "extracted",
+        "error_message": None,
+        "created_at": now,
+        "updated_at": now,
+    })
+    assert shinyoung_resp.file_metadata is not None
+    assert shinyoung_resp.file_metadata.company_name == "신영자산운용"
+
+    sejong_resp = SourceResponse.model_validate({
+        "id": uuid.uuid4(),
+        "source_type": "pdf",
+        "title": "세종로컬푸드_직원채용_공고.pdf",
+        "original_filename": "세종로컬푸드_직원채용_공고.pdf",
+        "file_metadata": {
+            "document_title": "세종로컬푸드 (주) 2025년 제 6회 직원채용 공고",
+            "company_name": None,
+            "deadlines": ["2026-01-10T14:59:00+00:00"],
+        },
+        "original_url": None,
+        "storage_key": None,
+        "original_text": None,
+        "extracted_text": (
+            "농업회사법인 세종로컬푸드(주) 공고 제2025-062호\n"
+            "세종로컬푸드 (주) 2025년 제 6회 직원채용 공고\n"
+            "접수기간: 2026. 1. 2.(금) ~ 2026. 1. 10(토)"
+        ),
+        "processing_status": "extracted",
+        "error_message": None,
+        "created_at": now,
+        "updated_at": now,
+    })
+    assert sejong_resp.file_metadata is not None
+    assert sejong_resp.file_metadata.company_name == "세종로컬푸드(주)"

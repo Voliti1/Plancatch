@@ -145,12 +145,12 @@ def file_summary(transcript: str, candidate_title: str | None = None) -> tuple[s
             corporate_names.append(normalize_company_spacing(line))
     fallback_hits = []
     if not (labelled or corporate_names or companies):
-        for line in lines[:10]:
+        for line in lines[:20]:
             for corp_match in INLINE_CORP.finditer(line):
                 candidate = normalize_company_spacing(corp_match.group(0))
                 if not re.search(r"모집|공고|마감|지원|채용|합격|접수|결격|기준|회사명", candidate) and is_valid_company_value(candidate):
                     fallback_hits.append(candidate)
-        if intro_match := INTRO_RECRUIT.search(" ".join(lines[:10])):
+        if intro_match := INTRO_RECRUIT.search(" ".join(lines[:20])):
             candidate = normalize_company_spacing(intro_match.group(1))
             if is_valid_company_value(candidate):
                 fallback_hits.append(candidate)
@@ -177,9 +177,15 @@ def normalize(value: str) -> str:
 
 
 def metadata_key(value: dict | None) -> tuple | None:
-    if not value or not (value.get("document_title") and value.get("company_name") and value.get("dates_complete")):
+    company = value.get("company_name") if value else None
+    if not value or not (
+        value.get("document_title")
+        and isinstance(company, str)
+        and is_valid_company_value(company)
+        and value.get("dates_complete")
+    ):
         return None
-    return normalize(value["document_title"]), normalize(value["company_name"]), tuple(value["deadlines"])
+    return normalize(value["document_title"]), normalize(company), tuple(value["deadlines"])
 
 
 def lock_file_owner(db: Session, user_id) -> None:
